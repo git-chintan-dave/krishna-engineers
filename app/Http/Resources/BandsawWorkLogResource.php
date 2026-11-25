@@ -37,9 +37,9 @@ class BandsawWorkLogResource extends JsonResource
                     'part',
                     fn () => $this->part->name,
                 ),
-                'reference_name' => $this->whenLoaded(
+                'new_part_name' => $this->whenLoaded(
                     'part',
-                    fn () => $this->part->reference_name,
+                    fn () => $this->part->new_part_name,
                 ),
             ],
 

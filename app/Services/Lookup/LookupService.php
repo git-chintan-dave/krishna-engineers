@@ -16,6 +16,7 @@ use App\Models\SectionSize;
 use App\Models\Setup;
 use App\Models\Tool;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
 class LookupService
@@ -103,12 +104,14 @@ class LookupService
                 'name',
                 'cutting_size',
                 'section_id',
+                'image',
             ])
             ->map(fn (Part $part): array => [
                 'value' => $part->id,
                 'label' => $part->name,
                 'cutting_size' => $part->cutting_size,
                 'section_id' => $part->section_id,
+                'image' => $part->image && Storage::disk('public')->exists('parts/'.$part->image) ? Storage::disk('public')->url('parts/'.$part->image) : null,
             ])
             ->all();
     }

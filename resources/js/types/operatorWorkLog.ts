@@ -16,13 +16,13 @@ export type OperatorWorkLog = {
     machine: {
         id: number;
         name: string;
-        reference_name: string | null;
+        machine_number: string | null;
     };
 
     part: {
         id: number;
         name: string;
-        reference_name: string;
+        new_part_name: string;
     };
 
     setup: {
@@ -80,6 +80,7 @@ export type OperatorWorkLogPartSetupOption = {
     setup_id: number;
     machine_cycle_time_seconds: number;
     actual_cycle_time_seconds: number;
+    image: string | null
 };
 
 export type OperatorWorkLogSort =

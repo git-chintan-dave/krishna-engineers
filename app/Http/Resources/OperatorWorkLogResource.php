@@ -53,9 +53,9 @@ class OperatorWorkLogResource extends JsonResource
                     'machine',
                     fn () => $this->machine->name,
                 ),
-                'reference_name' => $this->whenLoaded(
+                'machine_number' => $this->whenLoaded(
                     'machine',
-                    fn () => $this->machine->reference_name,
+                    fn () => $this->machine->machine_number,
                 ),
             ],
 
@@ -65,9 +65,9 @@ class OperatorWorkLogResource extends JsonResource
                     'part',
                     fn () => $this->part->name,
                 ),
-                'reference_name' => $this->whenLoaded(
+                'new_part_name' => $this->whenLoaded(
                     'part',
-                    fn () => $this->part->reference_name,
+                    fn () => $this->part->new_part_name,
                 ),
             ],
 

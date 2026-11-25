@@ -1,7 +1,19 @@
+
 <script lang="ts" setup>
 import type {InertiaForm} from '@inertiajs/vue3';
-import {CalendarDays, Clock3, Cog, Hash, MessageSquare, Settings2, User, Wrench,} from '@lucide/vue';
-import {computed, ref, watch} from 'vue';
+import {
+    CalendarDays,
+    Clock3,
+    Cog,
+    Hash,
+    Image as ImageIcon,
+    MessageSquare,
+    Settings2,
+    User,
+    Wrench,
+    X,
+} from '@lucide/vue';
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue';
 
 import AppInput from '@/components/common/AppInput.vue';
 import AppField from '@/components/form/AppField.vue';
@@ -16,7 +28,9 @@ import AppUserShiftSelect from '@/components/selects/AppUserShiftSelect.vue';
 
 import {operatorWorkLogPage} from '@/config/operatorWorkLogs';
 
+import type {SelectOption} from '@/types/common';
 import type {OperatorWorkLogFormData, OperatorWorkLogPartSetupOption,} from '@/types/operatorWorkLog';
+
 import {operatorWorkLogSchema} from '@/schemas/operatorWorkLogSchema';
 import {useZodFormValidation} from '@/composables/useZodFormValidation';
 
@@ -31,6 +45,15 @@ type LastReport = {
     machine_id: number;
     part_id: number;
     setup_id: number;
+};
+
+type ImageSelectOption = SelectOption<number> & {
+    image: string | null;
+};
+
+type ImagePreview = {
+    title: string;
+    image: string;
 };
 
 /*
@@ -71,6 +94,67 @@ const emit = defineEmits<{
 
 /*
 |--------------------------------------------------------------------------
+| Selected Part & Setup
+|--------------------------------------------------------------------------
+*/
+
+const selectedPart = ref<ImageSelectOption | null>(null);
+const selectedSetup = ref<ImageSelectOption | null>(null);
+
+const handleSelectedPart = (
+    part: ImageSelectOption | null,
+): void => {
+    selectedPart.value = part;
+};
+
+const handleSelectedSetup = (
+    setup: ImageSelectOption | null,
+): void => {
+    selectedSetup.value = setup;
+};
+
+/*
+|--------------------------------------------------------------------------
+| Image Preview
+|--------------------------------------------------------------------------
+*/
+
+const activeImage = ref<ImagePreview | null>(null);
+
+const openImagePreview = (
+    title: string,
+    image: string | null | undefined,
+): void => {
+    if (!image) {
+        return;
+    }
+
+    activeImage.value = {
+        title,
+        image,
+    };
+};
+
+const closeImagePreview = (): void => {
+    activeImage.value = null;
+};
+
+const handleImagePreviewKeydown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+        closeImagePreview();
+    }
+};
+
+onMounted(() => {
+    window.addEventListener('keydown', handleImagePreviewKeydown);
+});
+
+onUnmounted(() => {
+    window.removeEventListener('keydown', handleImagePreviewKeydown);
+});
+
+/*
+|--------------------------------------------------------------------------
 | Selected Part Setup
 |--------------------------------------------------------------------------
 */
@@ -89,6 +173,19 @@ const selectedPartSetup = computed(() => {
 
 /*
 |--------------------------------------------------------------------------
+| Selected Setup Image
+|--------------------------------------------------------------------------
+|
+| Use the image from the selected Part + Setup combination.
+|--------------------------------------------------------------------------
+*/
+
+const selectedSetupImage = computed(() => {
+    return selectedPartSetup.value?.image ?? null;
+});
+
+/*
+|--------------------------------------------------------------------------
 | Production Time
 |--------------------------------------------------------------------------
 |
@@ -98,7 +195,6 @@ const selectedPartSetup = computed(() => {
 
 const productionTimeDisplay = computed(() => {
     const quantity = Number(props.form.quantity) || 0;
-
     const actualCycleTime = Number(props.form.actual_cycle_time) || 0;
 
     return formatDuration(quantity * actualCycleTime);
@@ -110,7 +206,9 @@ const productionTimeDisplay = computed(() => {
 |--------------------------------------------------------------------------
 */
 
-const actualCycleTimeInput = ref(formatDuration(props.form.actual_cycle_time));
+const actualCycleTimeInput = ref(
+    formatDuration(props.form.actual_cycle_time),
+);
 
 /*
 |--------------------------------------------------------------------------
@@ -130,7 +228,6 @@ const syncActualCycleTime = (): void => {
     }
 
     props.form.actual_cycle_time = seconds;
-
     actualCycleTimeInput.value = formatDuration(seconds);
 
     props.form.clearErrors('actual_cycle_time');
@@ -145,22 +242,15 @@ const syncActualCycleTime = (): void => {
 const applyPartSetupDefaults = (): void => {
     const partSetup = selectedPartSetup.value;
 
-    /*
-     * No matching Part + Setup.
-     */
     if (!partSetup) {
         props.form.part_setup_id = null;
 
         /*
-         * Only reset cycle-time values when
-         * Part or Setup is actually missing.
-         *
-         * This prevents a temporary lookup state
-         * from unnecessarily destroying the value.
+         * Only reset cycle-time values when Part or Setup
+         * is actually missing.
          */
         if (!props.form.part_id || !props.form.setup_id) {
             props.form.machine_cycle_time = 0;
-
             props.form.actual_cycle_time = 0;
 
             actualCycleTimeInput.value = '00:00:00';
@@ -169,22 +259,13 @@ const applyPartSetupDefaults = (): void => {
         return;
     }
 
-    /*
-     * Store the PartSetup relation internally.
-     */
     props.form.part_setup_id = partSetup.id;
 
-    /*
-     * Machine cycle time is required internally
-     * but is intentionally not displayed.
-     */
-    props.form.machine_cycle_time = partSetup.machine_cycle_time_seconds;
+    props.form.machine_cycle_time =
+        partSetup.machine_cycle_time_seconds;
 
-    /*
-     * Actual cycle time defaults from PartSetup.
-     * User can edit this value afterward.
-     */
-    props.form.actual_cycle_time = partSetup.actual_cycle_time_seconds;
+    props.form.actual_cycle_time =
+        partSetup.actual_cycle_time_seconds;
 
     actualCycleTimeInput.value = formatDuration(
         partSetup.actual_cycle_time_seconds,
@@ -204,6 +285,9 @@ const applyLastReport = (userId: number | null): void => {
         props.form.part_id = null;
         props.form.setup_id = null;
 
+        selectedPart.value = null;
+        selectedSetup.value = null;
+
         applyPartSetupDefaults();
 
         return;
@@ -217,26 +301,19 @@ const applyLastReport = (userId: number | null): void => {
         props.form.part_id = null;
         props.form.setup_id = null;
 
+        selectedPart.value = null;
+        selectedSetup.value = null;
+
         applyPartSetupDefaults();
 
         return;
     }
 
-    /*
-     * Restore the operator's last production
-     * context for a new work log.
-     */
     props.form.shift = lastReport.shift;
-
     props.form.machine_id = lastReport.machine_id;
-
     props.form.part_id = lastReport.part_id;
-
     props.form.setup_id = lastReport.setup_id;
 
-    /*
-     * Part + Setup determine the cycle times.
-     */
     applyPartSetupDefaults();
 };
 
@@ -266,23 +343,11 @@ watch(
 watch(
     () => props.form.user_id,
     (userId, previousUserId) => {
-        /*
-         * Create mode:
-         *
-         * Apply the last report for the initial
-         * operator. This also handles an operator
-         * login where the operator field is hidden.
-         */
         if (props.isCreate && previousUserId === undefined) {
             applyLastReport(userId);
-
             return;
         }
 
-        /*
-         * Management users can change the operator
-         * while creating a work log.
-         */
         if (
             props.isCreate &&
             props.canSelectOperator &&
@@ -303,9 +368,12 @@ watch(
 |--------------------------------------------------------------------------
 */
 
-watch([() => props.form.part_id, () => props.form.setup_id], () => {
-    applyPartSetupDefaults();
-});
+watch(
+    [() => props.form.part_id, () => props.form.setup_id],
+    () => {
+        applyPartSetupDefaults();
+    },
+);
 
 /*
 |--------------------------------------------------------------------------
@@ -316,19 +384,18 @@ watch([() => props.form.part_id, () => props.form.setup_id], () => {
 function formatDuration(
     totalSeconds: string | number | null | undefined,
 ): string {
-    const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const seconds = Math.max(
+        0,
+        Math.floor(Number(totalSeconds) || 0),
+    );
 
     const hours = Math.floor(seconds / 3600);
-
     const minutes = Math.floor((seconds % 3600) / 60);
-
     const remainingSeconds = seconds % 60;
 
     return [
         hours.toString().padStart(2, '0'),
-
         minutes.toString().padStart(2, '0'),
-
         remainingSeconds.toString().padStart(2, '0'),
     ].join(':');
 }
@@ -341,21 +408,24 @@ function parseDuration(value: string): number | null {
     }
 
     const hours = Number(match[1]);
-
     const minutes = Number(match[2]);
-
     const seconds = Number(match[3]);
 
     return hours * 3600 + minutes * 60 + seconds;
 }
 
-// Frontend validation
+/*
+|--------------------------------------------------------------------------
+| Frontend Validation
+|--------------------------------------------------------------------------
+*/
+
 const {errors: frontendErrors, validate} = useZodFormValidation(
     operatorWorkLogSchema,
     () => props.form,
 );
 
-const handleSubmit = () => {
+const handleSubmit = (): void => {
     if (validate()) {
         emit('submit');
     }
@@ -363,12 +433,11 @@ const handleSubmit = () => {
 </script>
 
 <template>
-    <form class="min-w-0 space-y-6" @submit.prevent="handleSubmit">
-        <!--
-        |--------------------------------------------------------------------------
-        | Production Work
-        |--------------------------------------------------------------------------
-        -->
+    <form
+        class="min-w-0 space-y-6"
+        @submit.prevent="handleSubmit"
+    >
+        <!-- Production Work -->
 
         <FormSection
             :description="operatorWorkLogPage.form.sectionDescription"
@@ -458,40 +527,122 @@ const handleSubmit = () => {
 
                 <!-- Part -->
 
-                <AppField
-                    :label="operatorWorkLogPage.form.partLabel"
-                    input-id="work-log-part"
-                    required
-                >
-                    <AppPartSelect
-                        v-model="form.part_id"
-                        :disabled="processing || !isCreate"
-                        :error="frontendErrors.part_id ?? props.errors.part_id"
-                        :icon="Wrench"
-                        :placeholder="operatorWorkLogPage.form.partPlaceholder"
-                        searchable
-                    />
-                </AppField>
+                <div class="min-w-0 space-y-3">
+                    <AppField
+                        :label="operatorWorkLogPage.form.partLabel"
+                        input-id="work-log-part"
+                        required
+                    >
+                        <AppPartSelect
+                            v-model="form.part_id"
+                            :disabled="processing || !isCreate"
+                            :error="
+                                frontendErrors.part_id ?? props.errors.part_id
+                            "
+                            :icon="Wrench"
+                            :placeholder="
+                                operatorWorkLogPage.form.partPlaceholder
+                            "
+                            searchable
+                            @part="handleSelectedPart"
+                        />
+                    </AppField>
+
+                    <button
+                        v-if="selectedPart?.image"
+                        type="button"
+                        class="group flex w-full items-center gap-3 rounded-lg border border-border bg-muted/30 p-2 text-left transition-colors hover:bg-muted/60"
+                        :disabled="processing"
+                        @click="
+                            openImagePreview(
+                                selectedPart.label,
+                                selectedPart.image,
+                            )
+                        "
+                    >
+                        <img
+                            :src="selectedPart.image"
+                            :alt="`${selectedPart.label} image`"
+                            class="size-16 shrink-0 rounded-md border border-border bg-background object-contain p-1"
+                            loading="lazy"
+                        />
+
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-medium">
+                                {{ selectedPart.label }}
+                            </span>
+                            <span
+                                class="mt-1 block text-xs text-muted-foreground"
+                            >
+                                Part image · Click to enlarge
+                            </span>
+                        </span>
+
+                        <ImageIcon
+                            class="mr-2 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+                        />
+                    </button>
+                </div>
 
                 <!-- Setup -->
 
-                <AppField
-                    :label="operatorWorkLogPage.form.setupLabel"
-                    input-id="work-log-setup"
-                    required
-                >
-                    <AppSetupSelect
-                        v-model="form.setup_id"
-                        :disabled="processing || !isCreate"
-                        :error="
-                            frontendErrors.setup_id ?? props.errors.setup_id
+                <div class="min-w-0 space-y-3">
+                    <AppField
+                        :label="operatorWorkLogPage.form.setupLabel"
+                        input-id="work-log-setup"
+                        required
+                    >
+                        <AppSetupSelect
+                            v-model="form.setup_id"
+                            :disabled="processing || !isCreate"
+                            :error="
+                                frontendErrors.setup_id ?? props.errors.setup_id
+                            "
+                            :icon="Settings2"
+                            :part-id="form.part_id"
+                            :placeholder="
+                                operatorWorkLogPage.form.setupPlaceholder
+                            "
+                            searchable
+                            @setup="handleSelectedSetup"
+                        />
+                    </AppField>
+
+                    <button
+                        v-if="selectedSetupImage"
+                        type="button"
+                        class="group flex w-full items-center gap-3 rounded-lg border border-border bg-muted/30 p-2 text-left transition-colors hover:bg-muted/60"
+                        :disabled="processing"
+                        @click="
+                            openImagePreview(
+                                selectedSetup?.label ?? 'Setup',
+                                selectedSetupImage,
+                            )
                         "
-                        :icon="Settings2"
-                        :part-id="form.part_id"
-                        :placeholder="operatorWorkLogPage.form.setupPlaceholder"
-                        searchable
-                    />
-                </AppField>
+                    >
+                        <img
+                            :src="selectedSetupImage"
+                            :alt="`${selectedSetup?.label ?? 'Setup'} image`"
+                            class="size-16 shrink-0 rounded-md border border-border bg-background object-contain p-1"
+                            loading="lazy"
+                        />
+
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-medium">
+                                {{ selectedSetup?.label ?? 'Setup' }}
+                            </span>
+                            <span
+                                class="mt-1 block text-xs text-muted-foreground"
+                            >
+                                Setup image · Click to enlarge
+                            </span>
+                        </span>
+
+                        <ImageIcon
+                            class="mr-2 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+                        />
+                    </button>
+                </div>
 
                 <!-- Actual Cycle Time -->
 
@@ -582,11 +733,7 @@ const handleSubmit = () => {
             </div>
         </FormSection>
 
-        <!--
-        |--------------------------------------------------------------------------
-        | Additional Information
-        |--------------------------------------------------------------------------
-        -->
+        <!-- Additional Information -->
 
         <FormSection
             description="Add any relevant remarks about this work."
@@ -607,11 +754,7 @@ const handleSubmit = () => {
             </AppField>
         </FormSection>
 
-        <!--
-        |--------------------------------------------------------------------------
-        | Actions
-        |--------------------------------------------------------------------------
-        -->
+        <!-- Actions -->
 
         <FormActions
             :cancel-label="operatorWorkLogPage.form.cancelLabel"
@@ -620,4 +763,57 @@ const handleSubmit = () => {
             @cancel="emit('cancel')"
         />
     </form>
+
+    <!-- Full-screen Image Preview -->
+
+    <Teleport to="body">
+        <Transition
+            enter-active-class="transition-opacity duration-200"
+            enter-from-class="opacity-0"
+            enter-to-class="opacity-100"
+            leave-active-class="transition-opacity duration-150"
+            leave-from-class="opacity-100"
+            leave-to-class="opacity-0"
+        >
+            <div
+                v-if="activeImage"
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
+                role="dialog"
+                aria-modal="true"
+                :aria-label="`${activeImage.title} image preview`"
+                @click.self="closeImagePreview"
+            >
+                <div
+                    class="relative flex max-h-full w-full max-w-5xl flex-col items-center gap-3"
+                >
+                    <div
+                        class="flex w-full items-center justify-between gap-4 text-white"
+                    >
+                        <p class="min-w-0 truncate text-sm font-medium">
+                            {{ activeImage.title }}
+                        </p>
+
+                        <button
+                            type="button"
+                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+                            aria-label="Close image preview"
+                            @click="closeImagePreview"
+                        >
+                            <X class="size-5" />
+                        </button>
+                    </div>
+
+                    <img
+                        :src="activeImage.image"
+                        :alt="activeImage.title"
+                        class="max-h-[calc(100dvh-7rem)] max-w-full rounded-lg object-contain"
+                    />
+
+                    <p class="text-xs text-white/60">
+                        Press Escape or click outside to close
+                    </p>
+                </div>
+            </div>
+        </Transition>
+    </Teleport>
 </template>

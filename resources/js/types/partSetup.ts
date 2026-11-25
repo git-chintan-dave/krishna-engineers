@@ -5,7 +5,7 @@ import { PartSetupSchemaData } from '@/schemas/partSetupSchema';
 export type PartSetupPart = {
     id: number;
     name: string;
-    reference_name: string | null;
+    new_part_name: string | null;
 };
 
 export type PartSetupSetup = {
@@ -16,7 +16,7 @@ export type PartSetupSetup = {
 export type PartSetupOption = {
     id: number;
     name: string;
-    reference_name?: string | null;
+    new_part_name?: string | null;
 };
 
 export type PartSetup = {

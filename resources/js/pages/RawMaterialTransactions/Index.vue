@@ -53,10 +53,6 @@ defineOptions({
 
 const page = usePage();
 
-const canManage = computed(
-    () => page.props.auth.user?.role === 'super_admin',
-);
-
 /*
 |--------------------------------------------------------------------------
 | Filters
@@ -116,12 +112,10 @@ const handleClearFilters = () => {
 
 const columns = createRawMaterialTransactionColumns(
     (uuid) => {
-        if (canManage.value) {
-            router.delete(destroy(uuid).url);
-        }
+        router.delete(destroy(uuid).url);
     },
-    canManage.value,
-    canManage.value,
+    true,
+    true,
 );
 
 const {
@@ -207,13 +201,9 @@ const emptyState = useListingEmptyState({
     noRecords: {
         title: 'No transactions yet',
         description: 'Create a raw material transaction to get started.',
-        actionLabel: canManage.value
-            ? rawMaterialTransactionPage.createLabel
-            : undefined,
+        actionLabel: rawMaterialTransactionPage.createLabel,
         icon: Database,
-        onAction: canManage.value
-            ? () => router.visit(create().url)
-            : undefined,
+        onAction: () => router.visit(create().url),
     },
     noResults: {
         title: 'No transactions found',
@@ -241,9 +231,7 @@ const actions = computed<ActionItem[]>(() => [
 ]);
 
 const handleDeleteSelected = () => {
-    if (canManage.value && selectedCount.value > 0) {
-        deleteSelected(bulkDestroy().url);
-    }
+    deleteSelected(bulkDestroy().url);
 };
 </script>
 
@@ -257,9 +245,9 @@ const handleDeleteSelected = () => {
             <ListingActions
                 :actions="actions"
                 :create-label="rawMaterialTransactionPage.createLabel"
-                :create-url="canManage ? create().url : undefined"
+                :create-url="create().url"
                 :resource-label="rawMaterialTransactionPage.resourceLabel"
-                :selected-count="canManage ? selectedCount : 0"
+                :selected-count="selectedCount"
                 @delete-selected="handleDeleteSelected"
             />
         </template>
@@ -359,7 +347,7 @@ const handleDeleteSelected = () => {
                         :page-index="0"
                         :page-size="filters.perPage ?? 10"
                         :page-size-options="[10, 25, 50, 100]"
-                        :selected-count="canManage ? selectedCount : 0"
+                        :selected-count="selectedCount"
                         :table="table"
                         :total="0"
                     />
@@ -373,7 +361,7 @@ const handleDeleteSelected = () => {
                     :page-index="transactions.meta.current_page - 1"
                     :page-size="transactions.meta.per_page"
                     :page-size-options="[10, 25, 50, 100]"
-                    :selected-count="canManage ? selectedCount : 0"
+                    :selected-count="selectedCount"
                     :table="table"
                     :total="transactions.meta.total"
                 />

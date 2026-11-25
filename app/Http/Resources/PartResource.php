@@ -27,10 +27,8 @@ class PartResource extends JsonResource
             'cutting_size' => $this->cutting_size,
             'part_weight' => $this->part_weight,
             'raw_material_weight' => $this->raw_material_weight,
-            'image' => $this->image
-                ? Storage::disk('public')->url(
-                    'parts/'.$this->image,
-                )
+            'image' => $this->image && Storage::disk('public')->exists('parts/'.$this->image)
+                ? Storage::disk('public')->url('parts/'.$this->image)
                 : null,
             'status' => $this->status->value,
             'created_at' => $this->created_at?->format('d M Y'),

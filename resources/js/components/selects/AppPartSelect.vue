@@ -17,6 +17,7 @@ import {isValidSelectionMode, normalizeSelectValue,} from '@/utils/selectUtils';
 type PartSelectOption = SelectOption<number> & {
     cutting_size: string | null;
     section_id: number | null;
+    image: string | null;
 };
 
 type SelectValue = NumericSelectValue;

@@ -273,9 +273,21 @@
         @apply border-border outline-ring/50;
     }
 
+    /* Smooth horizontal and vertical scrolling */
+    html,
+    body,
+    [data-scroll-container],
+    .overflow-x-auto,
+    .overflow-x-scroll {
+        scrollbar-color: var(--muted-foreground) var(--background);
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+    }
+
     html {
         scrollbar-color: var(--muted-foreground) var(--background);
         scrollbar-width: thin;
+        scroll-behavior: smooth;
     }
 
     body {

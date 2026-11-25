@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -149,6 +150,14 @@ class OperatorWorkLogController extends Controller
                 'setup_id',
                 'machine_cycle_time_seconds',
                 'actual_cycle_time_seconds',
+                'image',
+            ])->map(fn (PartSetup $partSetup): array => [
+                'id' => $partSetup->id,
+                'part_id' => $partSetup->part_id,
+                'setup_id' => $partSetup->setup_id,
+                'machine_cycle_time_seconds' => $partSetup->machine_cycle_time_seconds,
+                'actual_cycle_time_seconds' => $partSetup->actual_cycle_time_seconds,
+                'image' => $partSetup->image && Storage::disk('public')->exists('part-setups/'.$partSetup->image) ? Storage::disk('public')->url('part-setups/'.$partSetup->image) : null,
             ]),
         ];
 

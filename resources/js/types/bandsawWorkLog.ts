@@ -20,7 +20,7 @@ export type BandsawWorkLog = {
     part: {
         id: number;
         name: string;
-        reference_name: string;
+        new_part_name: string;
     };
 
     section: {

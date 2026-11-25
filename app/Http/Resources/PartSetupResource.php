@@ -23,7 +23,7 @@ class PartSetupResource extends JsonResource
                 fn () => [
                     'id' => $this->part->id,
                     'name' => $this->part->name,
-                    'reference_name' => $this->part->reference_name,
+                    'new_part_name' => $this->part->new_part_name,
                 ],
             ),
             'setup_id' => $this->setup_id,
@@ -34,10 +34,8 @@ class PartSetupResource extends JsonResource
                     'name' => $this->setup->name,
                 ],
             ),
-            'image' => $this->image
-                ? Storage::disk('public')->url(
-                    'part-setups/'.$this->image,
-                )
+            'image' => $this->image && Storage::disk('public')->exists('part-setups/'.$this->image)
+                ? Storage::disk('public')->url('part-setups/'.$this->image)
                 : null,
             'machine_cycle_time' => $this->machine_cycle_time_seconds,
             'machine_cycle_time_formatted' => gmdate(

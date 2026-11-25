@@ -94,10 +94,9 @@ const handleImageRemove = (): void => {
                     <AppSetupSelect
                         id="part-setup-setup"
                         v-model="props.form.setup_id"
+                        :part-id="Number(props.form.part_id) || null"
                         :disabled="props.processing"
-                        :error="
-                            frontendErrors.setup_id ?? props.errors.setup_id
-                        "
+                        :error="frontendErrors.setup_id ?? props.errors.setup_id"
                         :icon="Settings2"
                         :placeholder="partSetupPage.form.setupPlaceholder"
                         clearable

@@ -8,6 +8,8 @@ import {createStatusColumn} from '@/table/columns/statusColumn';
 import {createColumn} from '@/table/helpers/createColumn';
 import type {Tool} from '@/types/tool';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
+import {createImageColumn} from "@/table/columns/imageColumn";
+import type {Part} from "@/types/part";
 
 const columnHelper = createColumnHelper<any, Tool>();
 
@@ -43,6 +45,11 @@ export const createToolColumns = (handleDelete: (uuid: string) => void) =>
             ...COLUMN_DEFAULTS.secondaryColumn,
             sortable: true,
             align: 'center',
+        }),
+
+        createImageColumn<Tool>({
+            getImage: (tool) => tool.image,
+            getAlt: (tool) => tool.name,
         }),
 
         createStatusColumn(),
