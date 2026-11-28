@@ -1,3 +1,4 @@
+
 import {createColumnHelper} from '@tanstack/vue-table';
 
 import {edit} from '@/routes/employees';
@@ -10,7 +11,10 @@ import type {Employee} from '@/types/employee';
 
 const columnHelper = createColumnHelper<any, Employee>();
 
-export const createEmployeeColumns = (handleDelete: (uuid: string) => void) =>
+export const createEmployeeColumns = (
+    handleDelete: (uuid: string) => void,
+    handleQr: (uuid: string) => void | Promise<void>,
+) =>
     columnHelper.columns([
         createSelectColumn({
             resourceName: 'employees',
@@ -73,6 +77,8 @@ export const createEmployeeColumns = (handleDelete: (uuid: string) => void) =>
             editUrl: (uuid) => edit(uuid).url,
             resourceName: 'employee',
             handleDelete,
+            handleQr,
+            showQr: (row: Employee) => row.status === 'active',
             showDelete: (row: Employee) => row.role !== 'super_admin',
         }),
     ]);

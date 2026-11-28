@@ -45,4 +45,9 @@ class UserPolicy
     {
         return $user->role->canManageCompany();
     }
+
+    public function generateQrToken(User $user, User $employee): bool
+    {
+        return $user->role->canManageCompany() && $employee->isActive();
+    }
 }

@@ -1,8 +1,8 @@
 import {Link} from '@inertiajs/vue3';
-import {CheckCircle2, Download, Eye, Pencil, RefreshCw, Trash2,} from '@lucide/vue';
-import {type Component, h, onBeforeUnmount, onMounted, ref, type VNode,} from 'vue';
+import {CheckCircle2, Download, Eye, Pencil, QrCode, RefreshCw, Trash2,} from '@lucide/vue';
+import {type Component, h, onBeforeUnmount, onMounted, ref, type VNode} from 'vue';
 
-import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,} from '@/components/ui/tooltip';
+import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/components/ui/tooltip';
 import ActionsDropdown from '@/components/table/ActionsDropdown.vue';
 import {executeConfirm} from '@/directives/confirm';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
@@ -26,12 +26,14 @@ type ActionsColumnOptions<TData = unknown> = {
 
     handleMarkAsPaid?: (uuid: string) => void | Promise<void>;
     handleRegenerate?: (uuid: string) => void | Promise<void>;
+    handleQr?: (uuid: string) => void | Promise<void>;
 
     showDelete?: (row: TData) => boolean;
     showEdit?: (row: TData) => boolean;
     showExport?: (row: TData) => boolean;
     showMarkAsPaid?: (row: TData) => boolean;
     showRegenerate?: (row: TData) => boolean;
+    showQr?: (row: TData) => boolean;
 
     size?: number;
     minSize?: number;
@@ -261,11 +263,13 @@ export const createActionsColumn = <TData = unknown>({
                                                          handleDelete,
                                                          handleMarkAsPaid,
                                                          handleRegenerate,
+                                                         handleQr,
                                                          showDelete,
                                                          showEdit,
                                                          showExport,
                                                          showMarkAsPaid,
                                                          showRegenerate,
+                                                         showQr,
                                                          size = COLUMN_DEFAULTS.actions.size,
                                                          minSize = COLUMN_DEFAULTS.actions.minSize,
                                                          maxSize = COLUMN_DEFAULTS.actions.maxSize,
@@ -290,7 +294,7 @@ export const createActionsColumn = <TData = unknown>({
 
         meta: {
             align: 'center' as const,
-            ...(pin ? { pin } : {}),
+            ...(pin ? {pin} : {}),
         },
 
         enableSorting: false,
@@ -303,7 +307,7 @@ export const createActionsColumn = <TData = unknown>({
             };
         }) => {
             const record = row.original as TData & ActionRecord;
-            const { uuid } = record;
+            const {uuid} = record;
 
             const canEdit = showEdit?.(record) ?? true;
             const canDelete = showDelete?.(record) ?? true;
@@ -319,6 +323,10 @@ export const createActionsColumn = <TData = unknown>({
             const canRegenerate =
                 hasRegenerate &&
                 (showRegenerate?.(record) ?? true);
+
+            const canShowQr =
+                Boolean(handleQr) &&
+                (showQr?.(record) ?? true);
 
             const primaryActions: VNode[] = [];
 
@@ -347,6 +355,21 @@ export const createActionsColumn = <TData = unknown>({
                         isDesktop.value,
                         {
                             href: editUrl(uuid),
+                        },
+                    ),
+                );
+            }
+
+            // QR action.
+            if (canShowQr && handleQr) {
+                primaryActions.push(
+                    createIconButton(
+                        QrCode,
+                        'Show QR Code',
+                        ACTION_STYLES.view,
+                        isDesktop.value,
+                        {
+                            onClick: () => handleQr(uuid),
                         },
                     ),
                 );

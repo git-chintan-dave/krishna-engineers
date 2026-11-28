@@ -16,6 +16,7 @@ use App\Http\Controllers\SectionSizeController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\ToolController;
 use App\Http\Controllers\ToolTransactionController;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -25,6 +26,42 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::inertia('/', 'Welcome')->name('home');
+
+Route::post('/login/qr', function (\Illuminate\Http\Request $request) {
+    $validated = $request->validate([
+        'token' => ['required', 'string'],
+    ]);
+
+    try {
+        $userId = Crypt::decryptString($validated['token']);
+    } catch (DecryptException) {
+        return back()->withErrors([
+            'token' => 'Invalid or expired QR code.',
+        ]);
+    }
+
+    if (! ctype_digit($userId)) {
+        return back()->withErrors([
+            'token' => 'Invalid QR code.',
+        ]);
+    }
+
+    $user = \App\Models\User::query()->find($userId);
+
+    if (! $user) {
+        return back()->withErrors([
+            'token' => 'Employee account not found.',
+        ]);
+    }
+
+    // TODO: Add your actual employee active-status and role validation.
+
+    Auth::login($user);
+
+    $request->session()->regenerate();
+
+    return redirect()->intended(route('dashboard'));
+})->middleware('throttle:5,1')->name('login.qr');
 
 /*
 |--------------------------------------------------------------------------
@@ -248,6 +285,10 @@ Route::middleware('auth')->group(function () {
 
                 Route::post('/import', 'importStore')
                     ->name('employees.import.store');
+
+                Route::post('/{employee}/qr-token', 'qrToken')
+                    ->middleware('throttle:30,1')
+                    ->name('employees.qr-token');
             });
 
         Route::resource('employees', EmployeeController::class)

@@ -1,11 +1,13 @@
 ﻿<script lang="ts" setup>
 import {Deferred, router} from '@inertiajs/vue3';
 import {computed, ref} from 'vue';
+import QRCode from 'qrcode';
 import {
     Clock3,
     Cog,
     Database,
     FileUp,
+    LoaderCircle,
     Moon,
     Package,
     RotateCcw,
@@ -21,20 +23,23 @@ import {
 } from '@lucide/vue';
 
 import DataTable from '@/components/data-table/DataTable.vue';
-import ListingActions, {type ActionItem,} from '@/components/common/ListingActions.vue';
+import ListingActions, {type ActionItem} from '@/components/common/ListingActions.vue';
 import ListingFilters from '@/components/common/ListingFilters.vue';
-import ListingStats, {type ListingStatItem,} from '@/components/common/ListingStats.vue';
+import ListingStats, {type ListingStatItem} from '@/components/common/ListingStats.vue';
 import AppStatusSelect from '@/components/selects/AppStatusSelect.vue';
 import AppUserRoleSelect from '@/components/selects/AppUserRoleSelect.vue';
 import AppUserShiftSelect from '@/components/selects/AppUserShiftSelect.vue';
 import ListingLayout from '@/components/layouts/ListingLayout.vue';
+
+import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from '@/components/ui/dialog';
+import {Button} from '@/components/ui/button';
 
 import {useCrudBreadcrumbs} from '@/composables/useCrudBreadcrumbs';
 import {useListingEmptyState} from '@/composables/useListingEmptyState';
 import {useListingTable} from '@/composables/useListingTable';
 
 import {employeePage} from '@/config/employees';
-import {bulkDestroy, create, destroy, index as employeesRoute,} from '@/routes/employees';
+import {bulkDestroy, create, destroy, index as employeesRoute, qrToken,} from '@/routes/employees';
 import {view as employeesImportRoute} from '@/routes/employees/import';
 import {createEmployeeColumns} from '@/table/employees';
 
@@ -109,13 +114,95 @@ const handleClearFilters = (): void => {
 
 /*
 |--------------------------------------------------------------------------
+| Employee QR Code
+|--------------------------------------------------------------------------
+*/
+
+const qrDialogOpen = ref(false);
+const qrImage = ref<string | null>(null);
+const qrLoading = ref(false);
+const qrError = ref<string | null>(null);
+
+const getCsrfToken = (): string => {
+    const cookie = document.cookie
+        .split('; ')
+        .find((item) => item.startsWith('XSRF-TOKEN='));
+
+    return cookie
+        ? decodeURIComponent(cookie.split('=').slice(1).join('='))
+        : '';
+};
+
+const handleGenerateQr = async (uuid: string): Promise<void> => {
+    qrDialogOpen.value = true;
+    qrImage.value = null;
+    qrError.value = null;
+    qrLoading.value = true;
+
+    try {
+        const response = await fetch(qrToken(uuid).url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': getCsrfToken(),
+            },
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.message ?? 'Unable to generate employee QR code.',
+            );
+        }
+
+        if (!result.token) {
+            throw new Error('QR token was not returned by the server.');
+        }
+
+        qrImage.value = await QRCode.toDataURL(result.token, {
+            width: 400,
+            margin: 4,
+            errorCorrectionLevel: 'M',
+            scale: 12,
+            color: {
+                dark: '#000000',
+                light: '#FFFFFF',
+            },
+        });
+    } catch (error) {
+        qrError.value =
+            error instanceof Error
+                ? error.message
+                : 'Something went wrong while generating the QR code.';
+    } finally {
+        qrLoading.value = false;
+    }
+};
+
+const handleQrDialogChange = (open: boolean): void => {
+    qrDialogOpen.value = open;
+
+    if (!open) {
+        qrImage.value = null;
+        qrError.value = null;
+    }
+};
+
+/*
+|--------------------------------------------------------------------------
 | Table
 |--------------------------------------------------------------------------
 */
 
-const columns = createEmployeeColumns((uuid) => {
-    router.delete(destroy(uuid).url);
-});
+const columns = createEmployeeColumns(
+    (uuid) => {
+        router.delete(destroy(uuid).url);
+    },
+    handleGenerateQr,
+);
 
 const {
     table,
@@ -514,4 +601,54 @@ const handleStatClick = (item: ListingStatItem): void => {
             </Deferred>
         </template>
     </ListingLayout>
+
+    <Dialog
+        :open="qrDialogOpen"
+        @update:open="handleQrDialogChange"
+    >
+        <DialogContent class="sm:max-w-sm">
+            <DialogHeader>
+                <DialogTitle>Employee QR Code</DialogTitle>
+                <DialogDescription>
+                    Scan this QR code using the employee login screen.
+                </DialogDescription>
+            </DialogHeader>
+
+            <div class="flex min-h-64 flex-col items-center justify-center gap-4">
+                <LoaderCircle
+                    v-if="qrLoading"
+                    class="size-8 animate-spin text-muted-foreground"
+                />
+
+                <template v-else-if="qrImage">
+                    <img
+                        :src="qrImage"
+                        alt="Employee login QR code"
+                        class="size-80 rounded-lg border bg-white"
+                    />
+
+                    <p class="text-center text-sm text-muted-foreground">
+                        Keep this QR code private. Anyone who scans it can log
+                        in as this employee.
+                    </p>
+                </template>
+
+                <p
+                    v-else-if="qrError"
+                    class="text-center text-sm text-destructive"
+                >
+                    {{ qrError }}
+                </p>
+            </div>
+
+            <div class="flex justify-end">
+                <Button
+                    variant="outline"
+                    @click="handleQrDialogChange(false)"
+                >
+                    Close
+                </Button>
+            </div>
+        </DialogContent>
+    </Dialog>
 </template>

@@ -11,8 +11,10 @@ use App\Http\Requests\Users\UserRequest;
 use App\Http\Resources\UserResource;
 use App\Imports\EmployeesImport;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -219,5 +221,14 @@ class EmployeeController extends Controller
             '8_hr' => (int) $stats->eight_hr,
             '8_hr_total' => (int) $stats->eight_hr_total,
         ];
+    }
+
+    public function qrToken(User $employee): JsonResponse
+    {
+        Gate::authorize('generateQrToken', $employee);
+
+        return response()->json([
+            'token' => Crypt::encryptString((string) $employee->id),
+        ]);
     }
 }
