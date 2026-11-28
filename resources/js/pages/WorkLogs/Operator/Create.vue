@@ -1,5 +1,7 @@
+
 <script lang="ts" setup>
-import {router, useForm} from '@inertiajs/vue3';
+import {computed} from 'vue';
+import {router, useForm, usePage} from '@inertiajs/vue3';
 
 import FormLayout from '@/components/layouts/FormLayout.vue';
 
@@ -11,11 +13,14 @@ import {index as operatorWorkLogs, store} from '@/routes/operator';
 
 import OperatorWorkLogForm from '@/pages/WorkLogs/Operator/components/OperatorWorkLogForm.vue';
 
-import type {OperatorWorkLogFormData, OperatorWorkLogPartSetupOption,} from '@/types/operatorWorkLog';
+import type {
+    OperatorWorkLogFormData,
+    OperatorWorkLogPartSetupOption,
+} from '@/types/operatorWorkLog';
 
 /*
 |--------------------------------------------------------------------------
-| Props
+| Types
 |--------------------------------------------------------------------------
 */
 
@@ -25,6 +30,17 @@ type LastReport = {
     part_id: number;
     setup_id: number;
 };
+
+type ToastMessage = {
+    type: string;
+    message: string;
+};
+
+/*
+|--------------------------------------------------------------------------
+| Props
+|--------------------------------------------------------------------------
+*/
 
 const props = defineProps<{
     partSetups: OperatorWorkLogPartSetupOption[];
@@ -46,6 +62,18 @@ defineOptions({
             resourceUrl: operatorWorkLogs().url,
         }),
     },
+});
+
+/*
+|--------------------------------------------------------------------------
+| Toast
+|--------------------------------------------------------------------------
+*/
+
+const page = usePage();
+
+const toast = computed<ToastMessage | null>(() => {
+    return (page.flash.toast as ToastMessage | undefined) ?? null;
 });
 
 /*
@@ -81,11 +109,14 @@ const form = useForm<OperatorWorkLogFormData>({
 |--------------------------------------------------------------------------
 */
 
-const handleSubmit = () => {
-    form.post(store().url);
+const handleSubmit = (): void => {
+    form.post(store().url, {
+        preserveScroll: true,
+        preserveState: true,
+    });
 };
 
-const handleCancel = () => {
+const handleCancel = (): void => {
     router.visit(operatorWorkLogs().url);
 };
 </script>
@@ -105,6 +136,7 @@ const handleCancel = () => {
             :part-setups="props.partSetups"
             :processing="form.processing"
             :submit-label="operatorWorkLogPage.form.createSubmitLabel"
+            :toast="toast"
             @cancel="handleCancel"
             @submit="handleSubmit"
         />

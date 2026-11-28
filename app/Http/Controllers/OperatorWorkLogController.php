@@ -16,6 +16,7 @@ use App\Models\PartSetup;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -60,7 +61,7 @@ class OperatorWorkLogController extends Controller
                 $operatorWorkLogs = $query
                     ->when(
                         $isOperator,
-                        fn(Builder $query) => $query->forUser($user->id),
+                        fn (Builder $query) => $query->forUser($user->id),
                     )
                     ->filterQuery($workLogFilters)
                     ->paginate($filters['per_page'] ?? 10)
@@ -72,7 +73,7 @@ class OperatorWorkLogController extends Controller
             'hasAnyRecords' => OperatorWorkLog::query()
                 ->when(
                     $isOperator,
-                    fn(Builder $query) => $query->forUser($user->id),
+                    fn (Builder $query) => $query->forUser($user->id),
                 )
                 ->exists(),
 
@@ -161,7 +162,7 @@ class OperatorWorkLogController extends Controller
             ]),
         ];
 
-        if (!$includeLastReports) {
+        if (! $includeLastReports) {
             return [
                 ...$options,
                 'currentUserId' => $currentUser->id,
@@ -190,8 +191,8 @@ class OperatorWorkLogController extends Controller
                 'setup_id',
             ])
             ->unique('user_id')
-            ->mapWithKeys(fn(OperatorWorkLog $log): array => [
-                (string)$log->user_id => [
+            ->mapWithKeys(fn (OperatorWorkLog $log): array => [
+                (string) $log->user_id => [
                     'shift' => $log->shift,
                     'machine_id' => $log->machine_id,
                     'part_id' => $log->part_id,
@@ -214,9 +215,31 @@ class OperatorWorkLogController extends Controller
 
         $data = $request->validated();
         $user = $request->user();
+        $now = now();
 
         if ($user->role === UserRole::OPERATOR) {
             $data['user_id'] = $user->id;
+        }
+
+        $worklogUser = User::find($data['user_id']);
+
+        Artisan::call('etimeoffice:sync-punches', [
+            '--from' => $now->clone()->startOfDay()->format('d/m/Y_H:i'),
+            '--to' => $now->clone()->endOfDay()->format('d/m/Y_H:i'),
+            '--empcode' => $worklogUser->employee_code,
+        ]);
+
+        $attendance = Attendance::query()
+            ->forUser($user->id)
+            ->whereDate('attendance_date', today())
+            ->first();
+
+        if (! $attendance || blank($attendance->start_at) || blank($attendance->end_at)) {
+            return $this->errorResponse(
+                action: 'created',
+                message: 'Please complete your attendance (clock in and clock out) before adding a production log.',
+                redirectBack: true,
+            );
         }
 
         $partSetup = $this->resolvePartSetup(
@@ -242,15 +265,14 @@ class OperatorWorkLogController extends Controller
         int $partSetupId,
         int $partId,
         int $setupId,
-    ): PartSetup
-    {
+    ): PartSetup {
         $partSetup = PartSetup::query()
             ->whereKey($partSetupId)
             ->where('part_id', $partId)
             ->where('setup_id', $setupId)
             ->first();
 
-        if (!$partSetup) {
+        if (! $partSetup) {
             throw ValidationException::withMessages([
                 'part_setup_id' => 'The selected part setup is invalid for the selected part and setup.',
             ]);
@@ -288,9 +310,8 @@ class OperatorWorkLogController extends Controller
 
     public function update(
         OperatorWorkLogRequest $request,
-        OperatorWorkLog        $operator,
-    ): RedirectResponse
-    {
+        OperatorWorkLog $operator,
+    ): RedirectResponse {
         Gate::authorize('update', $operator);
 
         $data = $request->validated();

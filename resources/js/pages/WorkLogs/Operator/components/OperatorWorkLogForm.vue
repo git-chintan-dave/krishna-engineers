@@ -1,7 +1,7 @@
-
 <script lang="ts" setup>
 import type {InertiaForm} from '@inertiajs/vue3';
 import {
+    AlertCircle,
     CalendarDays,
     Clock3,
     Cog,
@@ -19,6 +19,7 @@ import AppInput from '@/components/common/AppInput.vue';
 import AppField from '@/components/form/AppField.vue';
 import FormActions from '@/components/form/FormActions.vue';
 import FormSection from '@/components/form/FormSection.vue';
+import {Alert, AlertDescription, AlertTitle,} from '@/components/ui/alert';
 
 import AppEmployeeSelect from '@/components/selects/AppEmployeeSelect.vue';
 import AppMachineSelect from '@/components/selects/AppMachineSelect.vue';
@@ -26,13 +27,12 @@ import AppPartSelect from '@/components/selects/AppPartSelect.vue';
 import AppSetupSelect from '@/components/selects/AppSetupSelect.vue';
 import AppUserShiftSelect from '@/components/selects/AppUserShiftSelect.vue';
 
+import {useZodFormValidation} from '@/composables/useZodFormValidation';
 import {operatorWorkLogPage} from '@/config/operatorWorkLogs';
+import {operatorWorkLogSchema} from '@/schemas/operatorWorkLogSchema';
 
 import type {SelectOption} from '@/types/common';
 import type {OperatorWorkLogFormData, OperatorWorkLogPartSetupOption,} from '@/types/operatorWorkLog';
-
-import {operatorWorkLogSchema} from '@/schemas/operatorWorkLogSchema';
-import {useZodFormValidation} from '@/composables/useZodFormValidation';
 
 /*
 |--------------------------------------------------------------------------
@@ -56,6 +56,11 @@ type ImagePreview = {
     image: string;
 };
 
+type ToastMessage = {
+    type: string;
+    message: string;
+};
+
 /*
 |--------------------------------------------------------------------------
 | Props
@@ -66,6 +71,7 @@ const props = withDefaults(
     defineProps<{
         form: InertiaForm<OperatorWorkLogFormData>;
         errors?: Partial<Record<keyof OperatorWorkLogFormData, string>>;
+        toast?: ToastMessage | null;
         processing?: boolean;
         submitLabel?: string;
         isCreate: boolean;
@@ -76,6 +82,7 @@ const props = withDefaults(
     }>(),
     {
         errors: () => ({}),
+        toast: null,
         processing: false,
         submitLabel: 'Save Work Log',
     },
@@ -175,9 +182,6 @@ const selectedPartSetup = computed(() => {
 |--------------------------------------------------------------------------
 | Selected Setup Image
 |--------------------------------------------------------------------------
-|
-| Use the image from the selected Part + Setup combination.
-|--------------------------------------------------------------------------
 */
 
 const selectedSetupImage = computed(() => {
@@ -260,10 +264,8 @@ const applyPartSetupDefaults = (): void => {
     }
 
     props.form.part_setup_id = partSetup.id;
-
     props.form.machine_cycle_time =
         partSetup.machine_cycle_time_seconds;
-
     props.form.actual_cycle_time =
         partSetup.actual_cycle_time_seconds;
 
@@ -274,21 +276,31 @@ const applyPartSetupDefaults = (): void => {
 
 /*
 |--------------------------------------------------------------------------
+| Reset Operator Defaults
+|--------------------------------------------------------------------------
+*/
+
+const resetOperatorDefaults = (): void => {
+    props.form.shift = null;
+    props.form.machine_id = null;
+    props.form.part_id = null;
+    props.form.setup_id = null;
+
+    selectedPart.value = null;
+    selectedSetup.value = null;
+
+    applyPartSetupDefaults();
+};
+
+/*
+|--------------------------------------------------------------------------
 | Apply Last Report
 |--------------------------------------------------------------------------
 */
 
 const applyLastReport = (userId: number | null): void => {
     if (!userId) {
-        props.form.shift = null;
-        props.form.machine_id = null;
-        props.form.part_id = null;
-        props.form.setup_id = null;
-
-        selectedPart.value = null;
-        selectedSetup.value = null;
-
-        applyPartSetupDefaults();
+        resetOperatorDefaults();
 
         return;
     }
@@ -296,15 +308,7 @@ const applyLastReport = (userId: number | null): void => {
     const lastReport = props.lastReports[String(userId)];
 
     if (!lastReport) {
-        props.form.shift = null;
-        props.form.machine_id = null;
-        props.form.part_id = null;
-        props.form.setup_id = null;
-
-        selectedPart.value = null;
-        selectedSetup.value = null;
-
-        applyPartSetupDefaults();
+        resetOperatorDefaults();
 
         return;
     }
@@ -345,6 +349,7 @@ watch(
     (userId, previousUserId) => {
         if (props.isCreate && previousUserId === undefined) {
             applyLastReport(userId);
+
             return;
         }
 
@@ -384,10 +389,11 @@ watch(
 function formatDuration(
     totalSeconds: string | number | null | undefined,
 ): string {
-    const seconds = Math.max(
-        0,
-        Math.floor(Number(totalSeconds) || 0),
-    );
+    const numericSeconds = Number(totalSeconds);
+
+    const seconds = Number.isFinite(numericSeconds)
+        ? Math.max(0, Math.floor(numericSeconds))
+        : 0;
 
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
@@ -571,6 +577,7 @@ const handleSubmit = (): void => {
                             <span class="block text-sm font-medium">
                                 {{ selectedPart.label }}
                             </span>
+
                             <span
                                 class="mt-1 block text-xs text-muted-foreground"
                             >
@@ -631,6 +638,7 @@ const handleSubmit = (): void => {
                             <span class="block text-sm font-medium">
                                 {{ selectedSetup?.label ?? 'Setup' }}
                             </span>
+
                             <span
                                 class="mt-1 block text-xs text-muted-foreground"
                             >
@@ -754,8 +762,24 @@ const handleSubmit = (): void => {
             </AppField>
         </FormSection>
 
-        <!-- Actions -->
+        <!-- Error Message -->
+        <Alert
+            v-if="props.toast?.type === 'error' && props.toast.message"
+            aria-live="polite"
+            variant="destructive"
+        >
+            <AlertCircle class="size-4" />
 
+            <AlertTitle>
+                Unable to Save Work Log
+            </AlertTitle>
+
+            <AlertDescription>
+                {{ props.toast.message }}
+            </AlertDescription>
+        </Alert>
+
+        <!-- Actions -->
         <FormActions
             :cancel-label="operatorWorkLogPage.form.cancelLabel"
             :processing="processing"
@@ -765,7 +789,6 @@ const handleSubmit = (): void => {
     </form>
 
     <!-- Full-screen Image Preview -->
-
     <Teleport to="body">
         <Transition
             enter-active-class="transition-opacity duration-200"

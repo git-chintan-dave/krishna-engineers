@@ -59,26 +59,36 @@ class Attendance extends Model
         return 'uuid';
     }
 
-    // Casts
-
+    // Status Helpers
     public function isOpen(): bool
     {
-        return $this->end_at === null && $this->start_at->toDateString() === now()->toDateString();
+        return $this->attendance_date?->isToday() && filled($this->start_at) && blank($this->end_at);
     }
 
     public function needsAttention(): bool
     {
-        return $this->start_at !== null && blank($this->end_at) && $this->start_at->toDateString() !== now()->toDateString();
+        return filled($this->start_at) && blank($this->end_at) && $this->attendance_date?->lt(today());
     }
 
-    // Helpers
+    // Scopes
+    public function scopeForUser(Builder $query, int $userId): Builder
+    {
+        return $query->where('user_id', $userId);
+    }
 
+    public function scopeOpenForToday(Builder $query): Builder
+    {
+        return $query
+            ->whereDate('attendance_date', today())
+            ->whereNotNull('start_at')
+            ->whereNull('end_at');
+    }
+
+    // Relationships
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
-
-    // Relationships
 
     public function breaks(): HasMany
     {
@@ -86,6 +96,7 @@ class Attendance extends Model
             ->orderBy('start_at');
     }
 
+    // Casts
     protected function casts(): array
     {
         return [
@@ -95,10 +106,7 @@ class Attendance extends Model
             'total_working_seconds' => 'integer',
             'break_seconds' => 'integer',
             'effective_working_seconds' => 'integer',
+            'undertime_seconds' => 'integer',
         ];
-    }
-
-    public function scopeForUser(Builder $query, int $userId): Builder {
-        return $query->where('user_id', $userId);
     }
 }

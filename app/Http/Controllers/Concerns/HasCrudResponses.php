@@ -29,18 +29,18 @@ trait HasCrudResponses
     }
 
     protected function errorResponse(
-        string  $action,
+        string $action,
         ?string $message = null,
-        array   $routeParams = [],
-    ): RedirectResponse
-    {
+        array $routeParams = [],
+        bool $redirectBack = false,
+    ): RedirectResponse {
         return ResponseHelper::error(
             message: $message ?? FlashMessage::error(
             action: $action,
             module: self::MODULE_NAME,
         ),
-            route: self::INDEX_ROUTE,
-            routeParams: $routeParams,
+            route: $redirectBack ? null : self::INDEX_ROUTE,
+            routeParams: $redirectBack ? [] : $routeParams,
         );
     }
 }
