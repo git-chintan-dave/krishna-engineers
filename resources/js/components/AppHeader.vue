@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import {Link, router, usePage} from '@inertiajs/vue3';
 import {ChevronRight, Menu} from '@lucide/vue';
-import {computed, onBeforeUnmount, onMounted, reactive, ref, watch,} from 'vue';
+import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
@@ -26,11 +26,19 @@ import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,} from '@/compo
 import {useCurrentUrl} from '@/composables/useCurrentUrl';
 import {getInitials} from '@/composables/useInitials';
 import {useListingPreferenceNavigation} from '@/composables/useListingPreferenceNavigation';
+import {useResponsive} from '@/composables/useResponsive';
+
 import {getMainNavItems, rightNavItems} from '@/config/navigation';
 import {toUrl} from '@/lib/utils';
 
 import type {BreadcrumbItem, NavItem} from '@/types';
 import {dashboard} from '@/routes';
+
+/*
+|--------------------------------------------------------------------------
+| Props
+|--------------------------------------------------------------------------
+*/
 
 type Props = {
     breadcrumbs?: BreadcrumbItem[];
@@ -40,7 +48,14 @@ const props = withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
 });
 
+/*
+|--------------------------------------------------------------------------
+| Page & Navigation
+|--------------------------------------------------------------------------
+*/
+
 const page = usePage();
+
 const auth = computed(() => page.props.auth);
 
 const mainNavItems = computed(() =>
@@ -49,6 +64,8 @@ const mainNavItems = computed(() =>
 
 const {isCurrentOrParentUrl} = useCurrentUrl();
 const {getNavigationHref} = useListingPreferenceNavigation();
+
+const {isDesktop} = useResponsive();
 
 const activeItemStyles = 'bg-accent text-accent-foreground';
 
@@ -61,28 +78,6 @@ const isItemActive = (item: NavItem): boolean => {
     }
 
     return item.items?.some(isItemActive) ?? false;
-};
-
-/*
-|--------------------------------------------------------------------------
-| Responsive Desktop Breakpoint
-|--------------------------------------------------------------------------
-*/
-
-const DESKTOP_BREAKPOINT = '(min-width: 1024px)';
-
-const isDesktopViewport = ref(false);
-
-let desktopMediaQuery: MediaQueryList | undefined;
-
-const updateDesktopViewport = (
-    event: MediaQueryListEvent | MediaQueryList,
-): void => {
-    isDesktopViewport.value = event.matches;
-
-    if (!event.matches) {
-        clearPendingSubmenuShortcut();
-    }
 };
 
 /*
@@ -113,7 +108,7 @@ const getNavigationShortcut = (index: number): string | null =>
         : null;
 
 const getNavigationShortcutLabel = (index: number): string | undefined => {
-    if (!isDesktopViewport.value) {
+    if (!isDesktop.value) {
         return undefined;
     }
 
@@ -179,7 +174,7 @@ const navigateToSubmenu = (
 
 const handleNavigationShortcut = (event: KeyboardEvent): void => {
     if (
-        !isDesktopViewport.value ||
+        !isDesktop.value ||
         event.defaultPrevented ||
         event.repeat ||
         event.isComposing
@@ -288,6 +283,7 @@ const handleNavigationShortcut = (event: KeyboardEvent): void => {
 */
 
 const mobileMenuState = ref(false);
+
 const mobileOpenGroups = reactive<Record<string, boolean>>({});
 
 const isMobileGroupOpen = (item: NavItem): boolean =>
@@ -309,6 +305,12 @@ const closeMobileMenu = (): void => {
     mobileMenuState.value = false;
 };
 
+/*
+|--------------------------------------------------------------------------
+| Page Navigation Watcher
+|--------------------------------------------------------------------------
+*/
+
 watch(
     () => page.url,
     () => {
@@ -319,25 +321,17 @@ watch(
     {immediate: true},
 );
 
+/*
+|--------------------------------------------------------------------------
+| Keyboard Event Lifecycle
+|--------------------------------------------------------------------------
+*/
+
 onMounted(() => {
-    desktopMediaQuery = window.matchMedia(DESKTOP_BREAKPOINT);
-
-    updateDesktopViewport(desktopMediaQuery);
-
-    desktopMediaQuery.addEventListener(
-        'change',
-        updateDesktopViewport,
-    );
-
     window.addEventListener('keydown', handleNavigationShortcut);
 });
 
 onBeforeUnmount(() => {
-    desktopMediaQuery?.removeEventListener(
-        'change',
-        updateDesktopViewport,
-    );
-
     window.removeEventListener('keydown', handleNavigationShortcut);
 
     clearPendingSubmenuShortcut();
@@ -608,7 +602,7 @@ onBeforeUnmount(() => {
 
                                 <kbd
                                     v-if="
-                                        isDesktopViewport &&
+                                        isDesktop &&
                                         getNavigationShortcut(index)
                                     "
                                     class="rounded border border-border/70 bg-background/50 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground"
@@ -649,7 +643,7 @@ onBeforeUnmount(() => {
 
                                     <kbd
                                         v-if="
-                                            isDesktopViewport &&
+                                            isDesktop &&
                                             getNavigationShortcut(index)
                                         "
                                         class="rounded border border-border/70 bg-background/50 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground"
@@ -697,7 +691,7 @@ onBeforeUnmount(() => {
 
                                                     <kbd
                                                         v-if="
-                                                            isDesktopViewport &&
+                                                            isDesktop &&
                                                             pendingSubmenuIndex ===
                                                                 index
                                                         "
