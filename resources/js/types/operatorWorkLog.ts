@@ -91,7 +91,7 @@ export type OperatorWorkLogFilters = {
     start_date?: string | null;
     end_date?: string | null;
     shift: string;
-    user_id: number | string;
+    user_id?: number[];
     machine_id: number | string;
     part_id: number | string;
     setup_id: number | string;

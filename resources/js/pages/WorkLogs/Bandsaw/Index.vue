@@ -63,7 +63,7 @@ defineOptions({
 const filterStartDate = ref(props.filters.start_date ?? '');
 const filterEndDate = ref(props.filters.end_date ?? '');
 
-const filterUserId = ref<number | 'all'>(props.filters.user_id ?? 'all');
+const filterUserIds = ref<number[]>(props.filters.user_id ?? []);
 const filterPartId = ref<number | 'all'>(props.filters.part_id ?? 'all');
 const filterSectionId = ref<number | 'all'>(
     props.filters.section_id ?? 'all',
@@ -84,7 +84,7 @@ watch(
         filterStartDate.value = filters.start_date ?? '';
         filterEndDate.value = filters.end_date ?? '';
 
-        filterUserId.value = filters.user_id ?? 'all';
+        filterUserIds.value = filters.user_id ?? [];
         filterPartId.value = filters.part_id ?? 'all';
         filterSectionId.value = filters.section_id ?? 'all';
         filterSectionSizeId.value = filters.section_size_id ?? 'all';
@@ -122,7 +122,9 @@ const {
     additionalFilters: () => ({
         start_date: filterStartDate.value || undefined,
         end_date: filterEndDate.value || undefined,
-        user_id: filterUserId.value !== 'all' ? filterUserId.value : undefined,
+        user_id: filterUserIds.value.length
+            ? filterUserIds.value
+            : undefined,
         part_id: filterPartId.value !== 'all' ? filterPartId.value : undefined,
         section_id:
             filterSectionId.value !== 'all' ? filterSectionId.value : undefined,
@@ -144,7 +146,7 @@ const hasAnyActiveFilters = computed(
         hasActiveFilters.value ||
         Boolean(filterStartDate.value) ||
         Boolean(filterEndDate.value) ||
-        (props.canSelectBandsaw && filterUserId.value !== 'all') ||
+        (props.canSelectBandsaw && filterUserIds.value.length > 0) ||
         filterPartId.value !== 'all' ||
         filterSectionId.value !== 'all' ||
         filterSectionSizeId.value !== 'all',
@@ -154,7 +156,7 @@ const activeFilterCount = computed(
     () =>
         Number(Boolean(filterStartDate.value)) +
         Number(Boolean(filterEndDate.value)) +
-        Number(props.canSelectBandsaw && filterUserId.value !== 'all') +
+        Number(props.canSelectBandsaw && filterUserIds.value.length > 0) +
         Number(filterPartId.value !== 'all') +
         Number(filterSectionId.value !== 'all') +
         Number(filterSectionSizeId.value !== 'all'),
@@ -191,8 +193,8 @@ const handleDateRangeChange = (value: {
     filterEndDate.value = value.endDate;
 };
 
-const handleUserChange = (value: number | null): void => {
-    filterUserId.value = value ?? 'all';
+const handleUserChange = (value: number[] | null): void => {
+    filterUserIds.value = value ?? [];
 };
 
 const handlePartChange = (value: number | null): void => {
@@ -211,7 +213,7 @@ const handleSectionSizeChange = (value: number | null): void => {
 const handleClearFilters = (): void => {
     filterStartDate.value = '';
     filterEndDate.value = '';
-    filterUserId.value = 'all';
+    filterUserIds.value = [];
     filterPartId.value = 'all';
     filterSectionId.value = 'all';
     filterSectionSizeId.value = 'all';
@@ -238,7 +240,8 @@ const emptyState = useListingEmptyState({
     noResults: {
         icon: SearchX,
         title: 'No bandsaw work logs found',
-        description: 'Try adjusting your filters or selecting a different date range.',
+        description:
+            'Try adjusting your filters or selecting a different date range.',
         actionLabel: bandsawWorkLogPage.clearButtonLabel,
         onAction: handleClearFilters,
     },
@@ -298,13 +301,12 @@ const handleDeleteSelected = (): void => {
                         class="w-full min-w-0"
                     >
                         <AppEmployeeSelect
-                            :model-value="
-                                filterUserId === 'all' ? null : filterUserId
-                            "
+                            :model-value="filterUserIds"
                             :placeholder="bandsawWorkLogPage.bandsawPlaceholder"
                             :role="['operator', 'bandsaw']"
                             clearable
                             searchable
+                            multiple
                             @update:model-value="handleUserChange"
                         />
                     </div>

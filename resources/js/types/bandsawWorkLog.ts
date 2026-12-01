@@ -69,7 +69,7 @@ export type BandsawWorkLogFilters = {
     search: string;
     start_date?: string | null;
     end_date?: string | null;
-    user_id: number | 'all';
+    user_id: number[];
     part_id: number | 'all';
     section_id: number | 'all';
     section_size_id: number | 'all';

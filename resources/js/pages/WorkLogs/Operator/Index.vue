@@ -100,8 +100,8 @@ const filterEndDate = ref(props.filters.end_date ?? '');
 
 const filterShift = ref<string>(props.filters.shift ?? 'all');
 
-const filterUserId = ref<FilterId>(
-    normalizeFilterId(props.filters.user_id),
+const filterUserIds = ref<number[]>(
+    (props.filters.user_id ?? []).map(Number),
 );
 
 const filterMachineId = ref<FilterId>(
@@ -130,7 +130,8 @@ watch(
 
         filterShift.value = filters.shift ?? 'all';
 
-        filterUserId.value = normalizeFilterId(filters.user_id);
+        filterUserIds.value = (filters.user_id ?? []).map(Number);
+
         filterMachineId.value = normalizeFilterId(filters.machine_id);
         filterPartId.value = normalizeFilterId(filters.part_id);
         filterSetupId.value = normalizeFilterId(filters.setup_id);
@@ -197,10 +198,9 @@ const {
                 ? filterShift.value
                 : undefined,
 
-        user_id:
-            filterUserId.value !== 'all'
-                ? filterUserId.value
-                : undefined,
+        user_id: filterUserIds.value.length
+            ? filterUserIds.value
+            : undefined,
 
         machine_id:
             filterMachineId.value !== 'all'
@@ -222,7 +222,7 @@ const {
         filterStartDate.value = '';
         filterEndDate.value = '';
         filterShift.value = 'all';
-        filterUserId.value = 'all';
+        filterUserIds.value = [];
         filterMachineId.value = 'all';
         filterPartId.value = 'all';
         filterSetupId.value = 'all';
@@ -241,7 +241,7 @@ const hasAnyActiveFilters = computed(
         Boolean(filterStartDate.value) ||
         Boolean(filterEndDate.value) ||
         filterShift.value !== 'all' ||
-        (props.canSelectOperator && filterUserId.value !== 'all') ||
+        (props.canSelectOperator && filterUserIds.value.length > 0) ||
         filterMachineId.value !== 'all' ||
         filterPartId.value !== 'all' ||
         filterSetupId.value !== 'all',
@@ -253,7 +253,7 @@ const activeFilterCount = computed(
         Number(Boolean(filterEndDate.value)) +
         Number(filterShift.value !== 'all') +
         Number(
-            props.canSelectOperator && filterUserId.value !== 'all',
+            props.canSelectOperator && filterUserIds.value.length > 0,
         ) +
         Number(filterMachineId.value !== 'all') +
         Number(filterPartId.value !== 'all') +
@@ -270,8 +270,8 @@ const handleShiftChange = (value: string | null): void => {
     filterShift.value = value ?? 'all';
 };
 
-const handleUserChange = (value: number | null): void => {
-    filterUserId.value = value ?? 'all';
+const handleUserChange = (value: number[] | null): void => {
+    filterUserIds.value = value ?? [];
 };
 
 const handleMachineChange = (value: number | null): void => {
@@ -291,7 +291,7 @@ const handleClearFilters = (): void => {
     filterStartDate.value = '';
     filterEndDate.value = '';
     filterShift.value = 'all';
-    filterUserId.value = 'all';
+    filterUserIds.value = [];
     filterMachineId.value = 'all';
     filterPartId.value = 'all';
     filterSetupId.value = 'all';
@@ -320,7 +320,8 @@ const emptyState = useListingEmptyState({
     noResults: {
         icon: SearchX,
         title: 'No operator work logs found',
-        description: 'Try adjusting or clearing your filters.',
+        description:
+            'Try adjusting your filters or selecting a different date range.',
         actionLabel: operatorWorkLogPage.clearButtonLabel,
         onAction: handleClearFilters,
     },
@@ -390,28 +391,25 @@ const handleDeleteSelected = (): void => {
                             :end-date="filterEndDate"
                             clearable
                             placeholder="Select work date range"
-                            @change="handleDateRangeChange"
                             disable-future
+                            @change="handleDateRangeChange"
                         />
                     </div>
 
-                    <!-- Operator -->
+                    <!-- Operators -->
                     <div
                         v-if="canSelectOperator"
                         class="w-full min-w-0"
                     >
                         <AppEmployeeSelect
-                            :model-value="
-                                filterUserId === 'all'
-                                    ? null
-                                    : filterUserId
-                            "
+                            :model-value="filterUserIds"
                             :placeholder="
                                 operatorWorkLogPage.operatorPlaceholder
                             "
-                            clearable
                             :role="['operator', 'supervisor']"
+                            clearable
                             searchable
+                            multiple
                             @update:model-value="handleUserChange"
                         />
                     </div>

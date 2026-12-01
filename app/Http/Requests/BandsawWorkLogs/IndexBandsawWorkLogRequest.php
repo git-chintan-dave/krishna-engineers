@@ -47,15 +47,9 @@ class IndexBandsawWorkLogRequest extends FormRequest
 
             'user_id' => [
                 'nullable',
-                'integer',
-                Rule::exists(
-                    User::class,
-                    'id',
-                )->where(
-                    'role',
-                    UserRole::BANDSAW->value,
-                ),
+                'array',
             ],
+            'user_id.*' => 'exists:users,id',
 
             'part_id' => [
                 'nullable',

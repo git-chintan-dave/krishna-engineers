@@ -55,9 +55,9 @@ class IndexOperatorWorkLogRequest extends FormRequest
 
             'user_id' => [
                 'nullable',
-                'integer',
-                'exists:users,id',
+                'array',
             ],
+            'user_id.*' => 'exists:users,id',
 
             'machine_id' => [
                 'nullable',
