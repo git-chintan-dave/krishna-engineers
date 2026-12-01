@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import {Link, router} from '@inertiajs/vue3';
-import {EllipsisVertical, Plus, RefreshCw, Trash2,} from '@lucide/vue';
+import {EllipsisVertical, Plus, RefreshCw, Trash2} from '@lucide/vue';
 import type {Component} from 'vue';
 
 import vConfirm, {executeConfirm} from '@/directives/confirm';
@@ -16,6 +16,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+import {useResponsive} from '@/composables/useResponsive';
 import {ACTION_SHORTCUTS, useActionShortcuts,} from '@/composables/useActionShortcuts';
 
 /*
@@ -64,7 +65,6 @@ const props = withDefaults(
         deleteDescription?: string;
         deleteConfirmLabel?: string;
 
-        // Optional table refresh
         showRefresh?: boolean;
         refreshing?: boolean;
         refreshLabel?: string;
@@ -96,6 +96,14 @@ const emit = defineEmits<{
     deleteSelected: [];
     refresh: [];
 }>();
+
+/*
+|--------------------------------------------------------------------------
+| Responsive
+|--------------------------------------------------------------------------
+*/
+
+const {isDesktop} = useResponsive();
 
 /*
 |--------------------------------------------------------------------------
@@ -210,7 +218,8 @@ useActionShortcuts(() => ({
             </span>
 
             <kbd
-                class="ml-1 hidden shrink-0 font-mono text-[10px] font-normal leading-none text-current/80 md:inline"
+                v-if="isDesktop"
+                class="ml-1 shrink-0 font-mono text-[10px] font-normal leading-none text-current/80"
                 aria-hidden="true"
             >
                 {{ ACTION_SHORTCUTS.bulkDelete.label }}
@@ -262,7 +271,8 @@ useActionShortcuts(() => ({
                 </span>
 
                 <kbd
-                    class="ml-1 hidden shrink-0 font-mono text-[10px] font-normal leading-none text-current/70 md:inline"
+                    v-if="isDesktop"
+                    class="ml-1 shrink-0 font-mono text-[10px] font-normal leading-none text-current/70"
                     aria-hidden="true"
                 >
                     {{ ACTION_SHORTCUTS.add.label }}
@@ -329,7 +339,7 @@ useActionShortcuts(() => ({
                             </span>
 
                             <DropdownMenuShortcut
-                                v-if="item.shortcut"
+                                v-if="isDesktop && item.shortcut"
                                 class="font-mono text-[10px] tracking-normal"
                             >
                                 {{ item.shortcut }}
@@ -358,7 +368,7 @@ useActionShortcuts(() => ({
                         </span>
 
                         <DropdownMenuShortcut
-                            v-if="item.shortcut"
+                            v-if="isDesktop && item.shortcut"
                             class="font-mono text-[10px] tracking-normal"
                         >
                             {{ item.shortcut }}
