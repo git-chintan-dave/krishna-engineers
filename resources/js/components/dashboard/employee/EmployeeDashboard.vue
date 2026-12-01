@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, onMounted, ref} from 'vue';
+import {computed, onMounted, ref, watch} from 'vue';
 import {router} from '@inertiajs/vue3';
 import {CalendarCheck, CalendarDays, CalendarX, CircleAlert, Clock3, Coffee, LogIn, LogOut, Timer,} from '@lucide/vue';
 
@@ -8,6 +8,7 @@ import ListingStats from '@/components/common/ListingStats.vue';
 import SectionHeader from '@/components/common/SectionHeader.vue';
 import SegmentedTabs from '@/components/common/SegmentedTabs.vue';
 import StatusBadge, {type StatusVariant} from '@/components/common/StatusBadge.vue';
+
 import type {AttendanceStatus, EmployeeAttendanceDashboard, EmployeeTodayStatus,} from '@/types/dashboard';
 
 type Period = 'current' | 'previous';
@@ -25,21 +26,62 @@ const periodTabs = [
 ] as const;
 
 const currentPeriod = computed(() => {
-    if (!props.attendanceDashboard) return null;
+    const dashboard = props.attendanceDashboard;
 
-    return props.attendanceDashboard[
-        selectedPeriod.value === 'current'
-            ? 'currentPeriod'
-            : 'previousPeriod'
-        ];
+    if (!dashboard) {
+        return null;
+    }
+
+    return selectedPeriod.value === 'current'
+        ? dashboard.currentPeriod ?? null
+        : dashboard.previousPeriod ?? null;
 });
 
-const today = computed(() => props.attendanceDashboard?.today ?? null);
+const today = computed(
+    () => props.attendanceDashboard?.today ?? null,
+);
+
+const isLoading = computed(
+    () => loading.value && props.attendanceDashboard === undefined,
+);
+
+const hasPreviousPeriod = computed(
+    () => props.attendanceDashboard?.previousPeriod != null,
+);
+
+watch(
+    () => props.attendanceDashboard,
+    dashboard => {
+        if (dashboard !== undefined) {
+            loading.value = false;
+        }
+    },
+);
+
+watch(
+    () => props.attendanceDashboard?.previousPeriod,
+    previous => {
+        if (!previous && selectedPeriod.value === 'previous') {
+            selectedPeriod.value = 'current';
+        }
+    },
+);
+
+const hasDashboardData = computed(
+    () => props.attendanceDashboard !== undefined
+        && props.attendanceDashboard !== null,
+);
+
+const hasActivePeriod = computed(
+    () => currentPeriod.value !== null,
+);
 
 const monthlyStats = computed<ListingStatItem[]>(() => {
     const period = currentPeriod.value;
 
-    if (!period) return [];
+    if (!period) {
+        return [];
+    }
 
     return [
         {
@@ -76,7 +118,9 @@ const monthlyStats = computed<ListingStatItem[]>(() => {
 const todayStats = computed<ListingStatItem[]>(() => {
     const attendance = today.value;
 
-    if (!attendance) return [];
+    if (!attendance) {
+        return [];
+    }
 
     return [
         {
@@ -120,7 +164,19 @@ const historyStatusVariants: Record<AttendanceStatus, StatusVariant> = {
     incomplete: 'warning',
 };
 
-const isLoading = computed(() => loading.value && !props.attendanceDashboard);
+const attendanceRate = computed(() => {
+    const rate = currentPeriod.value?.attendanceRate ?? 0;
+
+    return Math.min(100, Math.max(0, rate));
+});
+
+const historyRecords = computed(
+    () => currentPeriod.value?.records ?? [],
+);
+
+const periodDescription = computed(
+    () => currentPeriod.value?.label ?? 'Attendance summary',
+);
 
 onMounted(() => {
     if (props.attendanceDashboard !== undefined) {
@@ -130,8 +186,8 @@ onMounted(() => {
 
     router.reload({
         only: ['attendanceDashboard'],
-        onSuccess: () => {
-            loading.value = false;
+        onStart: () => {
+            loading.value = true;
         },
         onFinish: () => {
             loading.value = false;
@@ -141,157 +197,276 @@ onMounted(() => {
 </script>
 
 <template>
-    <main class="w-full min-w-0 space-y-5 overflow-x-hidden p-4 pt-0 md:px-6 md:pb-5">
-        <div class="space-y-6">
-            <SectionHeader
-                title="My Attendance"
-                description="Track your daily attendance and working hours."
-                :icon="CalendarDays"
-            >
-                <template #actions>
-                    <div
-                        v-if="today"
-                        class="inline-flex items-center gap-2 self-start rounded-lg border bg-card px-3 py-2 text-sm"
-                    >
-                        <CalendarDays class="size-4 text-muted-foreground"/>
-                        <span>{{ today.date }}</span>
-                    </div>
-                </template>
-            </SectionHeader>
+    <main class="w-full min-w-0 max-w-full space-y-5 p-4 pt-0 md:px-6 md:pb-5">
+        <!-- Page header -->
+        <SectionHeader
+            title="My Attendance"
+            description="Track your daily attendance and working hours"
+            :icon="CalendarDays"
+        >
+            <template #actions>
+                <div
+                    v-if="today"
+                    class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+                >
+                    <CalendarDays class="size-4 text-muted-foreground" />
+                    <span class="font-medium">
+                        {{ today.date }}
+                    </span>
+                </div>
+            </template>
+        </SectionHeader>
 
-            <!-- Loading state -->
-            <div
-                v-if="isLoading"
-                class="space-y-5"
-            >
-                <div class="h-44 animate-pulse rounded-xl border bg-muted/40"/>
-                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <!-- Loading state -->
+        <div
+            v-if="isLoading"
+            class="space-y-6"
+        >
+            <div class="rounded-xl border border-border bg-card p-4 sm:p-5">
+                <div class="mb-5 h-6 w-40 animate-pulse rounded bg-muted" />
+
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <div
                         v-for="item in 4"
                         :key="item"
-                        class="h-28 animate-pulse rounded-xl border bg-muted/40"
+                        class="h-24 animate-pulse rounded-lg bg-muted/50"
                     />
                 </div>
-                <div class="h-48 animate-pulse rounded-xl border bg-muted/40"/>
             </div>
 
-            <template v-else-if="attendanceDashboard && today && currentPeriod">
-                <!-- Today's attendance -->
-                <section class="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-                    <SectionHeader
-                        title="Today's Attendance"
-                        description="Your current attendance details"
-                    >
-                        <template #actions>
-                            <StatusBadge :variant="statusVariants[today.status]">
-                                {{ today.statusLabel }}
-                            </StatusBadge>
-                        </template>
-                    </SectionHeader>
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div
+                    v-for="item in 4"
+                    :key="item"
+                    class="h-28 animate-pulse rounded-xl border border-border bg-muted/40"
+                />
+            </div>
 
+            <div class="h-36 animate-pulse rounded-xl border border-border bg-muted/40" />
+
+            <div class="h-96 animate-pulse rounded-xl border border-border bg-muted/40" />
+        </div>
+
+        <!-- Unavailable state -->
+        <div
+            v-else-if="!hasDashboardData"
+            class="flex min-h-72 flex-col items-center justify-center rounded-xl border border-border bg-card px-4 py-12 text-center"
+        >
+            <div class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <CalendarDays class="size-6" />
+            </div>
+
+            <h3 class="mt-4 text-sm font-semibold">
+                Attendance information unavailable
+            </h3>
+
+            <p class="mt-1 max-w-sm text-xs text-muted-foreground">
+                Please refresh the page and try again.
+            </p>
+        </div>
+
+        <!-- Loaded state -->
+        <template v-else>
+            <!-- Today's attendance -->
+            <section class="overflow-hidden rounded-xl border border-border bg-card">
+                <div class="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                    <SectionHeader
+                        title="Today's attendance"
+                        description="Your current attendance details"
+                    />
+
+                    <StatusBadge
+                        v-if="today"
+                        :variant="statusVariants[today.status]"
+                    >
+                        {{ today.statusLabel }}
+                    </StatusBadge>
+
+                    <StatusBadge
+                        v-else
+                        variant="default"
+                    >
+                        No record
+                    </StatusBadge>
+                </div>
+
+                <div
+                    v-if="today"
+                    class="p-4 sm:p-5"
+                >
                     <ListingStats
                         :items="todayStats"
                         :columns="4"
                     />
-                </section>
+                </div>
 
-                <!-- Monthly overview -->
-                <section class="space-y-4">
-                    <SectionHeader
-                        title="Monthly Overview"
-                        description="Your attendance summary for the selected month"
-                    >
-                        <template #actions>
-                            <SegmentedTabs
-                                v-model="selectedPeriod"
-                                :items="periodTabs"
-                                aria-label="Attendance period"
-                                variant="primary"
-                                size="sm"
-                            />
-                        </template>
-                    </SectionHeader>
+                <div
+                    v-else
+                    class="flex flex-col items-center justify-center px-4 py-10 text-center"
+                >
+                    <div class="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <CalendarDays class="size-5" />
+                    </div>
 
-                    <ListingStats
-                        :items="monthlyStats"
-                        :columns="4"
-                    />
+                    <p class="mt-3 text-sm font-medium">
+                        No attendance record for today
+                    </p>
 
-                    <!-- Attendance rate -->
-                    <div class="rounded-xl border bg-card p-4 sm:p-5">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <p class="font-medium">
-                                    Attendance Rate
-                                </p>
-                                <p class="mt-1 text-sm text-muted-foreground">
-                                    {{ currentPeriod.label }}
-                                </p>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Your attendance details will appear here when a record is available.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Monthly overview -->
+            <section
+                v-if="hasActivePeriod"
+                class="space-y-4"
+            >
+                <SectionHeader
+                    title="Monthly overview"
+                    description="Your attendance summary for the selected month"
+                >
+                    <template #actions>
+                        <div
+                            v-if="hasPreviousPeriod"
+                            class="min-w-0 max-w-full overflow-x-auto pb-1 sm:pb-0"
+                        >
+                            <div class="w-max">
+                                <SegmentedTabs
+                                    v-model="selectedPeriod"
+                                    :items="periodTabs"
+                                    aria-label="Attendance period"
+                                    variant="primary"
+                                    size="sm"
+                                />
                             </div>
+                        </div>
+                    </template>
+                </SectionHeader>
 
-                            <p class="text-2xl font-semibold tabular-nums">
-                                {{ currentPeriod.attendanceRateFormatted }}
+                <!-- Monthly statistics -->
+                <ListingStats
+                    :items="monthlyStats"
+                    :columns="4"
+                />
+
+                <!-- Attendance rate -->
+                <div class="rounded-xl border border-border bg-card p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="font-semibold">
+                                Attendance rate
+                            </p>
+
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                {{ currentPeriod?.label }}
                             </p>
                         </div>
 
-                        <div class="mt-4 h-2 overflow-hidden rounded-full bg-muted">
-                            <div
-                                class="h-full rounded-full bg-primary transition-all"
-                                :style="{width: `${currentPeriod.attendanceRate}%`}"
-                            />
-                        </div>
-
-                        <p class="mt-2 text-xs text-muted-foreground">
-                            {{ currentPeriod.attendedDays }} attended days out of
-                            {{ currentPeriod.workingDays }} expected working days.
+                        <p class="text-2xl font-bold tabular-nums">
+                            {{ currentPeriod?.attendanceRateFormatted }}
                         </p>
-                    </div>
-                </section>
-
-                <!-- Attendance history -->
-                <section class="overflow-hidden rounded-xl border bg-card">
-                    <div class="border-b p-4 sm:p-5">
-                        <SectionHeader
-                            title="Attendance History"
-                            :description="currentPeriod.label"
-                        >
-                            <template #actions>
-                                <span class="text-sm text-muted-foreground">
-                                    {{ currentPeriod.records.length }} working days
-                                </span>
-                            </template>
-                        </SectionHeader>
                     </div>
 
                     <div
-                        v-if="currentPeriod.records.length"
-                        class="divide-y"
+                        class="mt-5 h-3 overflow-hidden rounded-full bg-muted"
+                        role="progressbar"
+                        :aria-valuenow="attendanceRate"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-label="`Attendance rate: ${currentPeriod?.attendanceRateFormatted}`"
                     >
                         <div
-                            v-for="record in currentPeriod.records"
+                            class="h-full rounded-full bg-primary transition-all duration-500"
+                            :style="{width: `${attendanceRate}%`}"
+                        />
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>
+                            {{ currentPeriod?.attendedDays }} attended days
+                        </span>
+
+                        <span>
+                            {{ currentPeriod?.workingDays }} expected working days
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- No monthly period -->
+            <div
+                v-else
+                class="rounded-xl border border-border bg-card px-4 py-10 text-center"
+            >
+                <CalendarDays class="mx-auto size-8 text-muted-foreground" />
+
+                <p class="mt-3 text-sm font-semibold">
+                    No monthly attendance data
+                </p>
+
+                <p class="mt-1 text-xs text-muted-foreground">
+                    Monthly attendance information is not available yet.
+                </p>
+            </div>
+
+            <!-- Attendance history -->
+            <section class="overflow-hidden rounded-xl border border-border bg-card">
+                <!-- History header -->
+                <div class="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                    <SectionHeader
+                        title="Attendance history"
+                        :description="periodDescription"
+                    />
+
+                    <span class="w-fit shrink-0 rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                        {{ historyRecords.length }}
+                        {{ historyRecords.length === 1 ? 'record' : 'records' }}
+                    </span>
+                </div>
+
+                <!-- Scrollable history -->
+                <div
+                    v-if="historyRecords.length"
+                    class="max-h-[420px] overflow-auto sm:max-h-[480px] xl:max-h-[560px]"
+                >
+                    <div class="divide-y divide-border">
+                        <div
+                            v-for="record in historyRecords"
                             :key="record.date"
-                            class="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
+                            class="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/30 sm:p-5"
                         >
-                            <div class="flex items-center gap-3">
-                                <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                                    <CalendarDays class="size-5 text-muted-foreground"/>
+                            <!-- Date and status -->
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+                                        <CalendarDays class="size-4 text-muted-foreground" />
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold">
+                                            {{ record.date }}
+                                        </p>
+
+                                        <p class="mt-0.5 text-xs text-muted-foreground">
+                                            {{ record.day }}
+                                        </p>
+                                    </div>
                                 </div>
 
-                                <div>
-                                    <p class="text-sm font-medium">
-                                        {{ record.date }}
-                                    </p>
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ record.day }}
-                                    </p>
-                                </div>
+                                <StatusBadge :variant="historyStatusVariants[record.status]">
+                                    {{ record.statusLabel }}
+                                </StatusBadge>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-4 sm:min-w-[390px]">
+                            <!-- Working hours -->
+                            <div class="grid grid-cols-2 gap-3 rounded-lg bg-muted/30 p-3 sm:grid-cols-4">
                                 <div>
                                     <p class="text-xs text-muted-foreground">
                                         Clock-in
                                     </p>
+
                                     <p class="mt-1 text-sm font-medium tabular-nums">
                                         {{ record.clockIn }}
                                     </p>
@@ -301,6 +476,7 @@ onMounted(() => {
                                     <p class="text-xs text-muted-foreground">
                                         Clock-out
                                     </p>
+
                                     <p class="mt-1 text-sm font-medium tabular-nums">
                                         {{ record.clockOut }}
                                     </p>
@@ -310,58 +486,55 @@ onMounted(() => {
                                     <p class="text-xs text-muted-foreground">
                                         Effective time
                                     </p>
+
                                     <p class="mt-1 text-sm font-medium tabular-nums">
                                         {{ record.effectiveWorkingFormatted }}
                                     </p>
                                 </div>
-                            </div>
 
-                            <div class="flex items-center justify-between gap-3 sm:justify-end">
-                                <div class="text-right">
+                                <div>
                                     <p class="text-xs text-muted-foreground">
                                         Undertime
                                     </p>
+
                                     <p class="mt-1 text-sm font-medium tabular-nums">
                                         {{ record.undertimeFormatted }}
                                     </p>
                                 </div>
-
-                                <StatusBadge :variant="historyStatusVariants[record.status]">
-                                    {{ record.statusLabel }}
-                                </StatusBadge>
                             </div>
                         </div>
                     </div>
+                </div>
 
-                    <div
-                        v-else
-                        class="flex flex-col items-center justify-center px-4 py-12 text-center"
-                    >
-                        <div class="mb-3 flex size-12 items-center justify-center rounded-full bg-muted">
-                            <CalendarDays class="size-6 text-muted-foreground"/>
-                        </div>
-
-                        <p class="font-medium">
-                            No attendance records
-                        </p>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            No working days found for {{ currentPeriod.label }}.
-                        </p>
+                <!-- Empty history -->
+                <div
+                    v-else
+                    class="flex flex-col items-center justify-center px-4 py-12 text-center"
+                >
+                    <div class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <CalendarDays class="size-6" />
                     </div>
-                </section>
-            </template>
 
-            <div
-                v-else
-                class="rounded-xl border p-8 text-center"
-            >
-                <p class="font-medium">
-                    Attendance information is unavailable.
-                </p>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Please refresh the page and try again.
-                </p>
-            </div>
-        </div>
+                    <p class="mt-3 text-sm font-semibold">
+                        No attendance records
+                    </p>
+
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        No working days found for {{ periodDescription }}.
+                    </p>
+                </div>
+
+                <!-- History footer -->
+                <div
+                    v-if="historyRecords.length"
+                    class="border-t border-border bg-muted/20 px-4 py-2.5 sm:px-5"
+                >
+                    <p class="text-xs text-muted-foreground">
+                        Showing {{ historyRecords.length }} attendance
+                        {{ historyRecords.length === 1 ? 'record' : 'records' }}
+                    </p>
+                </div>
+            </section>
+        </template>
     </main>
 </template>

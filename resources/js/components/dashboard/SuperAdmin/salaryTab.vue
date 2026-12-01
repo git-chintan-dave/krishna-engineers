@@ -10,6 +10,12 @@ import type {SalaryDashboard, SalaryPeriod,} from '@/types/dashboard';
 
 type Period = 'current' | 'previous';
 
+type BreakdownItem = {
+    label: string;
+    amount: string;
+    type: 'normal' | 'positive' | 'negative';
+};
+
 const props = defineProps<{
     salaryDashboard?: SalaryDashboard | null;
 }>();
@@ -28,44 +34,50 @@ const previousPeriod = computed(
     () => props.salaryDashboard?.previousPeriod ?? null,
 );
 
-const hasSalaryData = computed(
-    () => currentPeriod.value !== null,
-);
-
 const periodTabs = computed(() => [
-    {
-        value: 'current' as const,
-        label: 'Current period',
-    },
+    ...(currentPeriod.value
+        ? [{value: 'current' as const, label: 'Current period'}]
+        : []),
     ...(previousPeriod.value
-        ? [
-            {
-                value: 'previous' as const,
-                label: 'Previous period',
-            },
-        ]
+        ? [{value: 'previous' as const, label: 'Previous period'}]
         : []),
 ]);
 
+watch(
+    [currentPeriod, previousPeriod],
+    ([current, previous]) => {
+        if (selectedPeriod.value === 'current' && !current && previous) {
+            selectedPeriod.value = 'previous';
+            return;
+        }
+
+        if (selectedPeriod.value === 'previous' && !previous && current) {
+            selectedPeriod.value = 'current';
+        }
+    },
+    {immediate: true},
+);
+
 const activePeriod = computed<SalaryPeriod | null>(() => {
-    if (
-        selectedPeriod.value === 'previous' &&
-        previousPeriod.value
-    ) {
-        return previousPeriod.value;
+    if (selectedPeriod.value === 'previous') {
+        return previousPeriod.value ?? currentPeriod.value;
     }
 
-    return currentPeriod.value;
+    return currentPeriod.value ?? previousPeriod.value;
 });
 
-watch(previousPeriod, (period) => {
-    if (!period && selectedPeriod.value === 'previous') {
-        selectedPeriod.value = 'current';
-    }
+const hasSalaryData = computed(
+    () => activePeriod.value !== null,
+);
+
+const paymentPercentage = computed(() => {
+    const percentage = activePeriod.value?.paymentPercentage ?? 0;
+
+    return Math.min(100, Math.max(0, percentage));
 });
 
-const paymentPercentage = computed(
-    () => activePeriod.value?.paymentPercentage ?? 0,
+const pendingPercentage = computed(
+    () => 100 - paymentPercentage.value,
 );
 
 const summaryStats = computed(() => {
@@ -107,7 +119,7 @@ const summaryStats = computed(() => {
     ];
 });
 
-const breakdownItems = computed(() => {
+const breakdownItems = computed<BreakdownItem[]>(() => {
     const breakdown = activePeriod.value?.breakdown;
 
     if (!breakdown) {
@@ -148,24 +160,36 @@ const breakdownItems = computed(() => {
     ];
 });
 
-const comparisonPeriods = computed(() => {
-    return [
-        ...(previousPeriod.value ? [previousPeriod.value] : []),
-        ...(currentPeriod.value ? [currentPeriod.value] : []),
-    ];
-});
+const comparisonPeriods = computed(() => [
+    ...(previousPeriod.value ? [previousPeriod.value] : []),
+    ...(currentPeriod.value ? [currentPeriod.value] : []),
+]);
 
 const comparisonMax = computed(() =>
     Math.max(
-        ...comparisonPeriods.value.map(
-            period => period.totalPayable,
+        ...comparisonPeriods.value.map(period =>
+            Math.max(0, period.totalPayable),
         ),
         1,
     ),
 );
 
-const getBarHeight = (amount: number) =>
-    `${(amount / comparisonMax.value) * 100}%`;
+const getBarHeight = (amount: number): string => {
+    const percentage = Math.min(
+        100,
+        Math.max(0, (Math.max(0, amount) / comparisonMax.value) * 100),
+    );
+
+    return `${percentage}%`;
+};
+
+const getPaymentPercentage = (period: SalaryPeriod): number => {
+    return Math.min(100, Math.max(0, period.paymentPercentage ?? 0));
+};
+
+const getPendingPercentage = (period: SalaryPeriod): number => {
+    return 100 - getPaymentPercentage(period);
+};
 </script>
 
 <template>
@@ -177,14 +201,20 @@ const getBarHeight = (amount: number) =>
             :icon="Wallet"
         >
             <template #actions>
-                <SegmentedTabs
-                    v-if="previousPeriod"
-                    v-model="selectedPeriod"
-                    :items="periodTabs"
-                    aria-label="Salary period"
-                    variant="primary"
-                    size="sm"
-                />
+                <div
+                    v-if="periodTabs.length > 1"
+                    class="min-w-0 max-w-full overflow-x-auto pb-1 sm:pb-0"
+                >
+                    <div class="w-max">
+                        <SegmentedTabs
+                            v-model="selectedPeriod"
+                            :items="periodTabs"
+                            aria-label="Salary period"
+                            variant="primary"
+                            size="sm"
+                        />
+                    </div>
+                </div>
             </template>
         </SectionHeader>
 
@@ -236,7 +266,7 @@ const getBarHeight = (amount: number) =>
             />
 
             <!-- Payment progress -->
-            <div class="rounded-xl border border-border bg-card p-5">
+            <div class="rounded-xl border border-border bg-card p-4 sm:p-5">
                 <SectionHeader
                     title="Payment progress"
                     :description="`Salary payment completion for ${activePeriod.label}`"
@@ -248,10 +278,17 @@ const getBarHeight = (amount: number) =>
                     </template>
                 </SectionHeader>
 
-                <div class="mt-5 h-3 overflow-hidden rounded-full bg-muted">
+                <div
+                    class="mt-5 h-3 overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    :aria-valuenow="paymentPercentage"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    :aria-label="`Salary payment progress: ${activePeriod.paymentPercentageFormatted}`"
+                >
                     <div
                         class="h-full rounded-full bg-green-500 transition-all duration-500"
-                        :style="{ width: `${paymentPercentage}%` }"
+                        :style="{width: `${paymentPercentage}%`}"
                     />
                 </div>
 
@@ -272,18 +309,18 @@ const getBarHeight = (amount: number) =>
                 </div>
             </div>
 
-            <!-- Breakdown and employee status -->
+            <!-- Salary breakdown and employee payment status -->
             <div class="grid gap-4 xl:grid-cols-2">
                 <!-- Salary breakdown -->
-                <div class="rounded-xl border border-border bg-card">
-                    <div class="border-b border-border p-5">
+                <div class="min-w-0 rounded-xl border border-border bg-card">
+                    <div class="border-b border-border p-4 sm:p-5">
                         <SectionHeader
                             title="Salary breakdown"
                             :description="`Salary components for ${activePeriod.label}`"
                         />
                     </div>
 
-                    <div class="divide-y divide-border px-5">
+                    <div class="divide-y divide-border px-4 sm:px-5">
                         <div
                             v-for="item in breakdownItems"
                             :key="item.label"
@@ -294,7 +331,7 @@ const getBarHeight = (amount: number) =>
                             </span>
 
                             <span
-                                class="text-sm font-medium tabular-nums"
+                                class="shrink-0 text-sm font-medium tabular-nums"
                                 :class="{
                                     'text-green-600': item.type === 'positive',
                                     'text-red-600': item.type === 'negative',
@@ -305,7 +342,7 @@ const getBarHeight = (amount: number) =>
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between gap-3 border-t border-border bg-muted/30 px-5 py-4">
+                    <div class="flex items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-4 sm:px-5">
                         <span class="text-sm font-semibold">
                             Final payable
                         </span>
@@ -317,26 +354,27 @@ const getBarHeight = (amount: number) =>
                 </div>
 
                 <!-- Employee payment status -->
-                <div class="rounded-xl border border-border bg-card">
-                    <div class="flex items-center justify-between gap-3 border-b border-border p-5">
+                <div class="min-w-0 rounded-xl border border-border bg-card">
+                    <div class="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                         <SectionHeader
                             title="Employee payment status"
                             :description="`Payment details for ${activePeriod.label}`"
                         />
 
-                        <span class="shrink-0 rounded-md bg-muted px-2 py-1 text-xs font-medium">
-                            {{ activePeriod.employees.length }} records
+                        <span class="w-fit shrink-0 rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                            {{ activePeriod.employees.length }}
+                            {{ activePeriod.employees.length === 1 ? 'record' : 'records' }}
                         </span>
                     </div>
 
                     <div
                         v-if="activePeriod.employees.length"
-                        class="max-h-[360px] divide-y divide-border overflow-y-auto"
+                        class="max-h-[420px] divide-y divide-border overflow-y-auto sm:max-h-[480px] xl:max-h-[560px]"
                     >
                         <div
                             v-for="employee in activePeriod.employees"
                             :key="employee.id"
-                            class="flex items-center justify-between gap-3 px-5 py-3.5"
+                            class="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/30 sm:px-5"
                         >
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-medium">
@@ -389,19 +427,33 @@ const getBarHeight = (amount: number) =>
                             </p>
                         </div>
                     </div>
+
+                    <div
+                        v-if="activePeriod.employees.length"
+                        class="border-t border-border bg-muted/20 px-4 py-2.5 sm:px-5"
+                    >
+                        <p class="text-xs text-muted-foreground">
+                            Showing {{ activePeriod.employees.length }} employee
+                            {{ activePeriod.employees.length === 1 ? 'record' : 'records' }}
+                        </p>
+                    </div>
                 </div>
             </div>
 
-            <!-- Monthly comparison -->
-            <div class="rounded-xl border border-border bg-card">
-                <div class="border-b border-border p-5">
+            <!-- Salary period comparison -->
+            <div
+                v-if="comparisonPeriods.length"
+                class="rounded-xl border border-border bg-card"
+            >
+                <div class="border-b border-border p-4 sm:p-5">
                     <SectionHeader
                         title="Salary period comparison"
                         description="Compare payable and payment status across salary periods"
                     />
                 </div>
 
-                <div class="space-y-5 p-5">
+                <div class="space-y-5 p-4 sm:p-5">
+                    <!-- Legend -->
                     <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <div class="flex items-center gap-2 text-xs text-muted-foreground">
                             <span class="size-2.5 rounded-sm bg-green-500" />
@@ -414,6 +466,7 @@ const getBarHeight = (amount: number) =>
                         </div>
                     </div>
 
+                    <!-- Comparison bars -->
                     <div class="grid grid-cols-2 gap-6">
                         <div
                             v-for="period in comparisonPeriods"
@@ -421,7 +474,7 @@ const getBarHeight = (amount: number) =>
                             class="min-w-0"
                         >
                             <div class="mb-3 text-center">
-                                <p class="text-sm font-semibold">
+                                <p class="truncate text-sm font-semibold">
                                     {{ period.label }}
                                 </p>
 
@@ -432,22 +485,19 @@ const getBarHeight = (amount: number) =>
 
                             <div class="flex h-48 items-end justify-center border-b border-dashed border-border">
                                 <div
-                                    class="flex w-20 max-w-full flex-col justify-end overflow-hidden rounded-t-md bg-muted"
-                                    :style="{ height: getBarHeight(period.totalPayable) }"
+                                    class="flex w-20 max-w-full flex-col-reverse overflow-hidden rounded-t-md bg-muted"
+                                    :style="{height: getBarHeight(period.totalPayable)}"
                                     :title="`Total payable: ${period.totalPayableFormatted}`"
                                 >
                                     <div
-                                        class="flex min-h-0 flex-col-reverse overflow-hidden"
-                                        :style="{ height: `${period.paymentPercentage}%` }"
-                                    >
-                                        <div
-                                            class="min-h-0 flex-1 bg-green-500"
-                                            :title="`Paid: ${period.paidAmountFormatted}`"
-                                        />
-                                    </div>
+                                        class="w-full bg-green-500"
+                                        :style="{height: `${getPaymentPercentage(period)}%`}"
+                                        :title="`Paid: ${period.paidAmountFormatted}`"
+                                    />
 
                                     <div
-                                        class="min-h-0 flex-1 bg-amber-500"
+                                        class="w-full bg-amber-500"
+                                        :style="{height: `${getPendingPercentage(period)}%`}"
                                         :title="`Pending: ${period.pendingAmountFormatted}`"
                                     />
                                 </div>

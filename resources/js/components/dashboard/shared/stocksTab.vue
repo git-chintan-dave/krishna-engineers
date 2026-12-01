@@ -27,14 +27,14 @@ const stockCategory = ref<StockCategory>('raw_material');
 const stockAlertFilter = ref<StockAlertFilter>('all');
 
 const stockCategories = [
-    { value: 'raw_material', label: 'Raw materials', icon: Boxes },
-    { value: 'tool', label: 'Tools', icon: Wrench },
+    {value: 'raw_material', label: 'Raw materials', icon: Boxes},
+    {value: 'tool', label: 'Tools', icon: Wrench},
 ] satisfies readonly SegmentedTabItem[];
 
 const stockAlertFilters = [
-    { value: 'all', label: 'All alerts' },
-    { value: 'low', label: 'Low stock' },
-    { value: 'out', label: 'Out of stock' },
+    {value: 'all', label: 'All alerts'},
+    {value: 'low', label: 'Low stock'},
+    {value: 'out', label: 'Out of stock'},
 ] as const;
 
 const stockData = computed(() =>
@@ -43,7 +43,13 @@ const stockData = computed(() =>
         : props.toolStock,
 );
 
-const isLoading = computed(() => stockData.value === undefined);
+const isLoading = computed(
+    () => stockData.value === undefined,
+);
+
+const isUnavailable = computed(
+    () => stockData.value === null,
+);
 
 const stockSummary = computed(() => {
     const data = stockData.value;
@@ -127,21 +133,40 @@ const stockAlertCounts = computed(() => ({
 
 const stockAlertItems = computed(() => {
     const items = stockData.value?.items ?? [];
+    const threshold = stockSummary.value.threshold;
 
     return items.filter(item => {
         if (stockAlertFilter.value === 'low') {
-            return item.quantity > 0 && item.quantity < stockSummary.value.threshold;
+            return item.quantity > 0 && item.quantity < threshold;
         }
 
         if (stockAlertFilter.value === 'out') {
             return item.quantity === 0;
         }
 
-        return item.quantity < stockSummary.value.threshold;
+        return item.quantity >= 0 && item.quantity < threshold;
     });
 });
 
-const hasMoreAlerts = computed(() => stockData.value?.hasMoreAlerts ?? false);
+const hasMoreAlerts = computed(
+    () => stockData.value?.hasMoreAlerts ?? false,
+);
+
+const alertLimit = computed(
+    () => stockData.value?.alertLimit ?? 20,
+);
+
+const alertEmptyMessage = computed(() => {
+    if (stockAlertFilter.value === 'low') {
+        return 'There are no low-stock items in this category.';
+    }
+
+    if (stockAlertFilter.value === 'out') {
+        return 'There are no out-of-stock items in this category.';
+    }
+
+    return 'All items in this category have sufficient stock.';
+});
 
 watch(stockCategory, () => {
     stockAlertFilter.value = 'all';
@@ -153,17 +178,21 @@ watch(stockCategory, () => {
         <!-- Header -->
         <SectionHeader
             title="Inventory overview"
-            description="Current inventory status and stock alerts."
+            description="Current inventory status and stock alerts"
             :icon="Boxes"
         >
             <template #actions>
-                <SegmentedTabs
-                    v-model="stockCategory"
-                    :items="stockCategories"
-                    aria-label="Stock category"
-                    variant="primary"
-                    size="sm"
-                />
+                <div class="min-w-0 max-w-full overflow-x-auto pb-1 sm:pb-0">
+                    <div class="w-max">
+                        <SegmentedTabs
+                            v-model="stockCategory"
+                            :items="stockCategories"
+                            aria-label="Stock category"
+                            variant="primary"
+                            size="sm"
+                        />
+                    </div>
+                </div>
             </template>
         </SectionHeader>
 
@@ -185,15 +214,33 @@ watch(stockCategory, () => {
             <div class="h-80 animate-pulse rounded-xl border border-border bg-muted/40" />
         </div>
 
+        <!-- Unavailable state -->
+        <div
+            v-else-if="isUnavailable"
+            class="flex min-h-72 flex-col items-center justify-center rounded-xl border border-border bg-card px-4 py-12 text-center"
+        >
+            <div class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Boxes class="size-6" />
+            </div>
+
+            <h3 class="mt-4 text-sm font-semibold">
+                Inventory data unavailable
+            </h3>
+
+            <p class="mt-1 max-w-sm text-xs text-muted-foreground">
+                Inventory information for this category is currently unavailable.
+            </p>
+        </div>
+
         <!-- Loaded state -->
         <template v-else>
-            <!-- Summary -->
+            <!-- Summary statistics -->
             <ListingStats
                 :items="stockSummaryCards"
                 :columns="4"
             />
 
-            <!-- Distribution -->
+            <!-- Stock distribution -->
             <DistributionCard
                 title="Stock status distribution"
                 description="Inventory health by stock status"
@@ -204,8 +251,8 @@ watch(stockCategory, () => {
             <!-- Stock alerts -->
             <section class="overflow-hidden rounded-xl border border-border bg-card">
                 <!-- Header -->
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-                    <div>
+                <div class="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                    <div class="min-w-0">
                         <h3 class="font-semibold">
                             Stock alerts
                         </h3>
@@ -216,50 +263,53 @@ watch(stockCategory, () => {
                     </div>
 
                     <span
-                        class="rounded-md px-2.5 py-1 text-xs font-medium"
+                        class="w-fit shrink-0 rounded-md px-2.5 py-1 text-xs font-medium"
                         :class="stockAlertCounts.all > 0
                             ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
                             : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'"
                     >
-                        {{ stockAlertCounts.all }} alerts
+                        {{ stockAlertCounts.all }}
+                        {{ stockAlertCounts.all === 1 ? 'alert' : 'alerts' }}
                     </span>
                 </div>
 
                 <!-- Filters -->
-                <div class="flex flex-wrap gap-2 border-b border-border p-3">
-                    <button
-                        v-for="filter in stockAlertFilters"
-                        :key="filter.value"
-                        type="button"
-                        class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-                        :class="stockAlertFilter === filter.value
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted text-muted-foreground hover:text-foreground'"
-                        :aria-pressed="stockAlertFilter === filter.value"
-                        @click="stockAlertFilter = filter.value"
-                    >
-                        {{ filter.label }}
-
-                        <span
-                            class="rounded px-1.5 py-0.5 text-[10px] tabular-nums"
+                <div class="border-b border-border p-3">
+                    <div class="flex min-w-0 gap-2 overflow-x-auto pb-1 sm:pb-0">
+                        <button
+                            v-for="filter in stockAlertFilters"
+                            :key="filter.value"
+                            type="button"
+                            class="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                             :class="stockAlertFilter === filter.value
-                                ? 'bg-primary-foreground/15 text-primary-foreground'
-                                : 'bg-background text-muted-foreground'"
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-muted-foreground hover:text-foreground'"
+                            :aria-pressed="stockAlertFilter === filter.value"
+                            @click="stockAlertFilter = filter.value"
                         >
-                            {{ stockAlertCounts[filter.value] }}
-                        </span>
-                    </button>
+                            {{ filter.label }}
+
+                            <span
+                                class="rounded px-1.5 py-0.5 text-[10px] tabular-nums"
+                                :class="stockAlertFilter === filter.value
+                                    ? 'bg-primary-foreground/15 text-primary-foreground'
+                                    : 'bg-background text-muted-foreground'"
+                            >
+                                {{ stockAlertCounts[filter.value] }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Alert list -->
                 <div
                     v-if="stockAlertItems.length"
-                    class="max-h-[360px] divide-y divide-border overflow-y-auto"
+                    class="max-h-[420px] divide-y divide-border overflow-y-auto sm:max-h-[480px] xl:max-h-[560px]"
                 >
                     <div
                         v-for="item in stockAlertItems"
                         :key="item.id"
-                        class="flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:bg-muted/30"
+                        class="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
                     >
                         <div class="flex min-w-0 items-center gap-3">
                             <div
@@ -279,14 +329,14 @@ watch(stockCategory, () => {
                                     {{ item.name }}
                                 </p>
 
-                                <p class="mt-1 text-xs text-muted-foreground">
+                                <p class="mt-1 truncate text-xs text-muted-foreground">
                                     {{ item.detail }}
                                 </p>
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-3">
-                            <div class="text-right">
+                        <div class="flex items-center justify-between gap-3 pl-12 sm:shrink-0 sm:pl-0">
+                            <div class="text-left sm:text-right">
                                 <p
                                     class="text-sm font-semibold tabular-nums"
                                     :class="item.quantity === 0
@@ -327,13 +377,7 @@ watch(stockCategory, () => {
                     </h4>
 
                     <p class="mt-1 max-w-xs text-xs text-muted-foreground">
-                        {{
-                            stockAlertFilter === 'low'
-                                ? 'There are no low-stock items in this category.'
-                                : stockAlertFilter === 'out'
-                                    ? 'There are no out-of-stock items in this category.'
-                                    : 'All items in this category have sufficient stock.'
-                        }}
+                        {{ alertEmptyMessage }}
                     </p>
                 </div>
 
@@ -343,7 +387,7 @@ watch(stockCategory, () => {
                     class="border-t border-border bg-muted/30 px-4 py-3 text-center"
                 >
                     <p class="text-xs text-muted-foreground">
-                        Showing up to {{ stockData?.alertLimit ?? 20 }} items per alert category.
+                        Showing up to {{ alertLimit }} items per alert category.
                         Additional alerts are available in the inventory listing.
                     </p>
                 </div>

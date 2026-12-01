@@ -39,7 +39,11 @@ class DashboardController extends Controller
 
             'productionDashboard' => $isManagement
                 ? Inertia::optional(
-                    fn () => $productionDashboardService->getDashboard()
+                    fn () => $productionDashboardService->getDashboard(
+                        period: $request->input('production_period', 'today'),
+                        startDate: $request->input('start_date'),
+                        endDate: $request->input('end_date'),
+                    ),
                 )
                 : null,
 

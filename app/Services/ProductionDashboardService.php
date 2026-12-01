@@ -8,35 +8,129 @@ use App\Models\OperatorWorkLog;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Number;
+use Illuminate\Validation\ValidationException;
 
 class ProductionDashboardService
 {
+    private const PERIODS = [
+        'today',
+        'yesterday',
+        'last_7_days',
+        'current_month',
+        'previous_month',
+        'custom',
+    ];
+
     public function __construct(
         private readonly OperatorProductionEfficiencyService $efficiencyService,
     ) {}
 
-    public function getDashboard(): array
-    {
+    public function getDashboard(
+        string $period = 'today',
+        ?string $startDate = null,
+        ?string $endDate = null,
+    ): array {
         $today = CarbonImmutable::today();
 
-        $currentStart = $today->startOfMonth();
-        $previousStart = $today->subMonth()->startOfMonth();
-        $previousEnd = $today->subMonth()->endOfMonth();
+        $range = $this->resolvePeriod(
+            period: $period,
+            today: $today,
+            startDate: $startDate,
+            endDate: $endDate,
+        );
 
         return [
-            'currentPeriod' => $this->getPeriod(
-                startDate: $currentStart,
-                endDate: $today,
-                label: 'Current Month',
-            ),
-
-            'previousPeriod' => $this->getPeriod(
-                startDate: $previousStart,
-                endDate: $previousEnd,
-                label: 'Previous Month',
+            'selectedPeriod' => $this->getPeriod(
+                startDate: $range['startDate'],
+                endDate: $range['endDate'],
+                label: $range['label'],
             ),
         ];
+    }
+
+    /**
+     * Resolve the selected filter into an inclusive date range.
+     *
+     * All dates use the application's configured timezone.
+     */
+    private function resolvePeriod(
+        string $period,
+        CarbonImmutable $today,
+        ?string $startDate,
+        ?string $endDate,
+    ): array {
+        if (! in_array($period, self::PERIODS, true)) {
+            throw ValidationException::withMessages([
+                'production_period' => 'The selected production period is invalid.',
+            ]);
+        }
+
+        if ($period === 'custom') {
+            $validated = Validator::make(
+                [
+                    'start_date' => $startDate,
+                    'end_date' => $endDate,
+                ],
+                [
+                    'start_date' => [
+                        'required',
+                        'date_format:Y-m-d',
+                        'before_or_equal:today',
+                    ],
+                    'end_date' => [
+                        'required',
+                        'date_format:Y-m-d',
+                        'after_or_equal:start_date',
+                        'before_or_equal:today',
+                    ],
+                ],
+            )->validate();
+
+            $start = CarbonImmutable::parse($validated['start_date']);
+            $end = CarbonImmutable::parse($validated['end_date']);
+
+            return [
+                'startDate' => $start,
+                'endDate' => $end,
+                'label' => $start->format('d M Y')
+                    . ' - '
+                    . $end->format('d M Y'),
+            ];
+        }
+
+        return match ($period) {
+            'today' => [
+                'startDate' => $today,
+                'endDate' => $today,
+                'label' => 'Today',
+            ],
+
+            'yesterday' => [
+                'startDate' => $today->subDay(),
+                'endDate' => $today->subDay(),
+                'label' => 'Yesterday',
+            ],
+
+            'last_7_days' => [
+                'startDate' => $today->subDays(6),
+                'endDate' => $today,
+                'label' => 'Last 7 Days',
+            ],
+
+            'current_month' => [
+                'startDate' => $today->startOfMonth(),
+                'endDate' => $today,
+                'label' => 'Current Month',
+            ],
+
+            'previous_month' => [
+                'startDate' => $today->subMonth()->startOfMonth(),
+                'endDate' => $today->subMonth()->endOfMonth(),
+                'label' => 'Previous Month',
+            ],
+        };
     }
 
     private function getPeriod(
@@ -79,7 +173,12 @@ class ProductionDashboardService
          * Only Operator-role employees are included.
          */
         $effectiveWorkingSeconds = Attendance::query()
-            ->whereIn('user_id', User::query()->where('role', 'operator')->select('id'))
+            ->whereIn(
+                'user_id',
+                User::query()
+                    ->where('role', 'operator')
+                    ->select('id'),
+            )
             ->whereDate('attendance_date', '>=', $startDate->toDateString())
             ->whereDate('attendance_date', '<=', $endDate->toDateString())
             ->sum('effective_working_seconds');
@@ -105,6 +204,7 @@ class ProductionDashboardService
             ->selectRaw('
                 machines.id,
                 machines.name,
+                machines.machine_number,
                 COALESCE(SUM(operator_work_logs.quantity), 0) as quantity,
                 COALESCE(SUM(operator_work_logs.rejection_quantity), 0) as rejected
             ')
@@ -113,6 +213,7 @@ class ProductionDashboardService
             ->get()
             ->map(fn ($machine) => [
                 'name' => $machine->name,
+                'machine_number' => $machine->machine_number,
                 'quantity' => (int) $machine->quantity,
                 'quantityFormatted' => $this->formatNumber((int) $machine->quantity),
                 'rejected' => (int) $machine->rejected,
@@ -178,7 +279,6 @@ class ProductionDashboardService
                 COUNT(DISTINCT section_size_id) as section_size_count
             ')
             ->first();
-
 
         $sectionSizes = (clone $query)
             ->join(

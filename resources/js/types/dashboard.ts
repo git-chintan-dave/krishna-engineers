@@ -173,6 +173,7 @@ export interface EmployeeAttendanceDashboard {
 
 export interface ProductionMachine {
     name: string;
+    machine_number: string;
     quantity: number;
     quantityFormatted: string;
     rejected: number;
@@ -235,6 +236,7 @@ export interface ProductionPeriod {
 }
 
 export interface ProductionDashboard {
+    selectedPeriod: ProductionPeriod;
     currentPeriod: ProductionPeriod;
     previousPeriod: ProductionPeriod;
 }

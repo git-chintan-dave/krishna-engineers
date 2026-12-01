@@ -1,4 +1,3 @@
-
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue';
 import {getLocalTimeZone, parseDate, today,} from '@internationalized/date';
@@ -15,6 +14,7 @@ interface Props {
     clearable?: boolean;
     disabled?: boolean;
     numberOfMonths?: number;
+    disableFuture?: boolean;
 }
 
 interface DateRangeValue {
@@ -33,6 +33,7 @@ const props = withDefaults(defineProps<Props>(), {
     clearable: true,
     disabled: false,
     numberOfMonths: 2,
+    disableFuture: false,
 });
 
 const emit = defineEmits<{
@@ -52,7 +53,7 @@ const parseDateValue = (
     }
 
     try {
-        return parseDate(value) as unknown as CalendarDateValue;
+        return parseDate(value) as CalendarDateValue;
     } catch {
         return undefined;
     }
@@ -83,18 +84,24 @@ watch(
     },
 );
 
-const hasValue = computed(() =>
-    Boolean(props.startDate || props.endDate),
+const hasValue = computed(
+    () => Boolean(dateRange.value?.start),
 );
 
-const formatDate = (value: string): string => {
-    const [year, month, day] = value.split('-').map(Number);
+const maxDate = computed(() =>
+    props.disableFuture
+        ? today(getLocalTimeZone())
+        : undefined,
+);
 
+const formatDate = (value: CalendarDateValue): string => {
     return new Intl.DateTimeFormat('en-IN', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
-    }).format(new Date(year, month - 1, day));
+    }).format(
+        new Date(value.year, value.month - 1, value.day),
+    );
 };
 
 const displayValue = computed(() => {
@@ -104,14 +111,11 @@ const displayValue = computed(() => {
         return props.placeholder;
     }
 
-    const startDate = range.start.toString();
-    const endDate = range.end?.toString();
-
-    if (!endDate || startDate === endDate) {
-        return formatDate(startDate);
+    if (!range.end || range.start.compare(range.end) === 0) {
+        return formatDate(range.start);
     }
 
-    return `${formatDate(startDate)} – ${formatDate(endDate)}`;
+    return `${formatDate(range.start)} – ${formatDate(range.end)}`;
 });
 
 const handleRangeChange = (
@@ -119,7 +123,7 @@ const handleRangeChange = (
 ): void => {
     dateRange.value = value;
 
-    // Wait until both dates have been selected.
+    // Keep the popover open until both dates are selected.
     if (!value?.start || !value.end) {
         return;
     }
@@ -137,6 +141,12 @@ const handleRangeChange = (
 
     open.value = false;
 };
+
+// Writable computed avoids using `as any` in the template.
+const calendarModel = computed<CalendarRange | undefined>({
+    get: () => dateRange.value,
+    set: handleRangeChange,
+});
 
 const clear = (): void => {
     dateRange.value = undefined;
@@ -156,13 +166,13 @@ const clear = (): void => {
 </script>
 
 <template>
-    <div class="relative w-full">
+    <div class="relative w-full min-w-0">
         <Popover v-model:open="open">
             <PopoverTrigger as-child>
                 <Button
                     :disabled="disabled"
                     :class="[
-                        'h-9 w-full justify-start px-3 pr-9 text-left font-normal',
+                        'h-9 w-full min-w-0 justify-start px-3 pr-9 text-left font-normal',
                         !hasValue && 'text-muted-foreground',
                     ]"
                     type="button"
@@ -182,25 +192,26 @@ const clear = (): void => {
             <PopoverContent
                 align="start"
                 :side-offset="6"
-                class="w-[calc(100vw-2rem)] max-w-fit overflow-hidden p-2 sm:w-auto sm:p-3"
+                class="w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] overflow-hidden p-2 sm:w-auto sm:max-w-fit sm:p-3"
             >
-                <RangeCalendar
-                    v-model="dateRange as any"
-                    :default-placeholder="today(getLocalTimeZone()).subtract({
-                        months: 1,
-                    })"
-                    :max-value="today(getLocalTimeZone())"
-                    :number-of-months="numberOfMonths"
-                    initial-focus
-                    @update:model-value="handleRangeChange"
-                />
+                <div class="max-w-full overflow-x-auto">
+                    <RangeCalendar
+                        v-model="calendarModel"
+                        :default-placeholder="today(getLocalTimeZone()).subtract({
+                            months: 1,
+                        })"
+                        :max-value="maxDate"
+                        :number-of-months="numberOfMonths"
+                        initial-focus
+                    />
+                </div>
             </PopoverContent>
         </Popover>
 
         <button
             v-if="clearable && hasValue && !disabled"
             aria-label="Clear date range"
-            class="absolute right-2 top-1/2 z-10 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            class="absolute right-2 top-1/2 z-10 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             type="button"
             @click.stop="clear"
         >
