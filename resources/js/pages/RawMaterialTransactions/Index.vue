@@ -23,6 +23,7 @@ import type {
     RawMaterialTransactionSort,
     RawMaterialTransactionsResponse,
 } from '@/types/rawMaterialTransaction';
+import {ACTION_SHORTCUTS} from "@/composables/useActionShortcuts";
 
 /*
 |--------------------------------------------------------------------------
@@ -226,6 +227,7 @@ const actions = computed<ActionItem[]>(() => [
         label: 'Reset preferences',
         icon: RotateCcw,
         action: resetPreferences,
+        shortcut: ACTION_SHORTCUTS.resetPreferences.label,
         separatorBefore: true,
     },
 ]);

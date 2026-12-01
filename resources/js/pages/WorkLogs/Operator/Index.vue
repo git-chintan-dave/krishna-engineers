@@ -25,6 +25,7 @@ import type {
     OperatorWorkLogSort,
     OperatorWorkLogsResponse,
 } from '@/types/operatorWorkLog';
+import {ACTION_SHORTCUTS} from "@/composables/useActionShortcuts";
 
 /*
 |--------------------------------------------------------------------------
@@ -246,6 +247,7 @@ const actions = computed<ActionItem[]>(() => [
         icon: RotateCcw,
         action: resetPreferences,
         separatorBefore: true,
+        shortcut: ACTION_SHORTCUTS.resetPreferences.label,
     },
 ]);
 

@@ -19,6 +19,7 @@ import {toolTransactionPage} from '@/config/toolTransactions';
 import {bulkDestroy, create, destroy, index as toolTransactionsRoute,} from '@/routes/tool-transactions';
 import {createToolTransactionColumns} from '@/table/toolTransactions';
 import type {ToolTransaction, ToolTransactionType,} from '@/types/toolTransaction';
+import {ACTION_SHORTCUTS} from "@/composables/useActionShortcuts";
 
 /*
 |--------------------------------------------------------------------------
@@ -272,6 +273,7 @@ const actions = computed<ActionItem[]>(() => [
         icon: RotateCcw,
         action: resetPreferences,
         separatorBefore: true,
+        shortcut: ACTION_SHORTCUTS.resetPreferences.label,
     },
 ]);
 
