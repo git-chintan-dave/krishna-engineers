@@ -41,9 +41,9 @@ class OperatorWorkLog extends Model
         'part_setup_id',
     ];
 
-    protected array $dateFilterable = [
-        'work_date',
-    ];
+    protected string $startDateFilterColumn = 'work_date';
+
+    protected string $endDateFilterColumn = 'work_date';
 
     protected array $sortable = [
         'work_date',

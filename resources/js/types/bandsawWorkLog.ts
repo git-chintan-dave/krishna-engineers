@@ -67,11 +67,12 @@ export type BandsawWorkLogSort = 'work_date' | 'quantity' | 'created_at';
 
 export type BandsawWorkLogFilters = {
     search: string;
-    workDate: string;
-    userId: number | 'all';
-    partId: number | 'all';
-    sectionId: number | 'all';
-    sectionSizeId: number | 'all';
+    start_date?: string | null;
+    end_date?: string | null;
+    user_id: number | 'all';
+    part_id: number | 'all';
+    section_id: number | 'all';
+    section_size_id: number | 'all';
     perPage: number;
     sort: BandsawWorkLogSort;
     direction: SortDirection;

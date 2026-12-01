@@ -1,11 +1,11 @@
 <script lang="ts" setup>
 import {Deferred, router} from '@inertiajs/vue3';
 import {Database, RotateCcw, SearchX} from '@lucide/vue';
-import {computed, ref} from 'vue';
+import {computed, ref, watch} from 'vue';
 
-import AppInput from '@/components/common/AppInput.vue';
 import ListingActions, {type ActionItem,} from '@/components/common/ListingActions.vue';
 import ListingFilters from '@/components/common/ListingFilters.vue';
+import DateRangePicker from '@/components/common/DateRangePicker.vue';
 import AppEmployeeSelect from '@/components/selects/AppEmployeeSelect.vue';
 import AppPartSelect from '@/components/selects/AppPartSelect.vue';
 import AppSectionSelect from '@/components/selects/AppSectionSelect.vue';
@@ -15,6 +15,7 @@ import ListingLayout from '@/components/layouts/ListingLayout.vue';
 import {useCrudBreadcrumbs} from '@/composables/useCrudBreadcrumbs';
 import {useListingEmptyState} from '@/composables/useListingEmptyState';
 import {useListingTable} from '@/composables/useListingTable';
+import {ACTION_SHORTCUTS} from '@/composables/useActionShortcuts';
 import {bandsawWorkLogPage} from '@/config/bandsawWorkLogs';
 import {bulkDestroy, create, destroy, index as bandsawWorkLogsRoute,} from '@/routes/bandsaw';
 import {createBandsawWorkLogColumns} from '@/table/bandsawWorkLogs';
@@ -24,7 +25,6 @@ import type {
     BandsawWorkLogSort,
     BandsawWorkLogsResponse,
 } from '@/types/bandsawWorkLog';
-import {ACTION_SHORTCUTS} from "@/composables/useActionShortcuts";
 
 /*
 |--------------------------------------------------------------------------
@@ -60,14 +60,36 @@ defineOptions({
 |--------------------------------------------------------------------------
 */
 
-const filterWorkDate = ref(props.filters.workDate);
-const filterUserId = ref<number | 'all'>(props.filters.userId ?? 'all');
-const filterPartId = ref<number | 'all'>(props.filters.partId ?? 'all');
+const filterStartDate = ref(props.filters.start_date ?? '');
+const filterEndDate = ref(props.filters.end_date ?? '');
+
+const filterUserId = ref<number | 'all'>(props.filters.user_id ?? 'all');
+const filterPartId = ref<number | 'all'>(props.filters.part_id ?? 'all');
 const filterSectionId = ref<number | 'all'>(
-    props.filters.sectionId ?? 'all',
+    props.filters.section_id ?? 'all',
 );
 const filterSectionSizeId = ref<number | 'all'>(
-    props.filters.sectionSizeId ?? 'all',
+    props.filters.section_size_id ?? 'all',
+);
+
+/*
+|--------------------------------------------------------------------------
+| Sync Filters
+|--------------------------------------------------------------------------
+*/
+
+watch(
+    () => props.filters,
+    (filters) => {
+        filterStartDate.value = filters.start_date ?? '';
+        filterEndDate.value = filters.end_date ?? '';
+
+        filterUserId.value = filters.user_id ?? 'all';
+        filterPartId.value = filters.part_id ?? 'all';
+        filterSectionId.value = filters.section_id ?? 'all';
+        filterSectionSizeId.value = filters.section_size_id ?? 'all';
+    },
+    {deep: true},
 );
 
 /*
@@ -98,7 +120,8 @@ const {
     route: bandsawWorkLogsRoute.url(),
     searchable: false,
     additionalFilters: () => ({
-        work_date: filterWorkDate.value || undefined,
+        start_date: filterStartDate.value || undefined,
+        end_date: filterEndDate.value || undefined,
         user_id: filterUserId.value !== 'all' ? filterUserId.value : undefined,
         part_id: filterPartId.value !== 'all' ? filterPartId.value : undefined,
         section_id:
@@ -119,7 +142,8 @@ const {
 const hasAnyActiveFilters = computed(
     () =>
         hasActiveFilters.value ||
-        Boolean(filterWorkDate.value) ||
+        Boolean(filterStartDate.value) ||
+        Boolean(filterEndDate.value) ||
         (props.canSelectBandsaw && filterUserId.value !== 'all') ||
         filterPartId.value !== 'all' ||
         filterSectionId.value !== 'all' ||
@@ -128,7 +152,8 @@ const hasAnyActiveFilters = computed(
 
 const activeFilterCount = computed(
     () =>
-        Number(Boolean(filterWorkDate.value)) +
+        Number(Boolean(filterStartDate.value)) +
+        Number(Boolean(filterEndDate.value)) +
         Number(props.canSelectBandsaw && filterUserId.value !== 'all') +
         Number(filterPartId.value !== 'all') +
         Number(filterSectionId.value !== 'all') +
@@ -158,6 +183,14 @@ const actions = computed<ActionItem[]>(() => [
 |--------------------------------------------------------------------------
 */
 
+const handleDateRangeChange = (value: {
+    startDate: string;
+    endDate: string;
+}): void => {
+    filterStartDate.value = value.startDate;
+    filterEndDate.value = value.endDate;
+};
+
 const handleUserChange = (value: number | null): void => {
     filterUserId.value = value ?? 'all';
 };
@@ -176,7 +209,8 @@ const handleSectionSizeChange = (value: number | null): void => {
 };
 
 const handleClearFilters = (): void => {
-    filterWorkDate.value = '';
+    filterStartDate.value = '';
+    filterEndDate.value = '';
     filterUserId.value = 'all';
     filterPartId.value = 'all';
     filterSectionId.value = 'all';
@@ -204,7 +238,7 @@ const emptyState = useListingEmptyState({
     noResults: {
         icon: SearchX,
         title: 'No bandsaw work logs found',
-        description: 'Try adjusting or clearing your filters.',
+        description: 'Try adjusting your filters or selecting a different date range.',
         actionLabel: bandsawWorkLogPage.clearButtonLabel,
         onAction: handleClearFilters,
     },
@@ -249,17 +283,27 @@ const handleDeleteSelected = (): void => {
             >
                 <template #filters>
                     <div class="w-full min-w-0">
-                        <AppInput v-model="filterWorkDate" type="date"/>
+                        <DateRangePicker
+                            :start-date="filterStartDate"
+                            :end-date="filterEndDate"
+                            clearable
+                            placeholder="Select date range"
+                            disable-future
+                            @change="handleDateRangeChange"
+                        />
                     </div>
 
-                    <div v-if="canSelectBandsaw" class="w-full min-w-0">
+                    <div
+                        v-if="canSelectBandsaw"
+                        class="w-full min-w-0"
+                    >
                         <AppEmployeeSelect
                             :model-value="
                                 filterUserId === 'all' ? null : filterUserId
                             "
                             :placeholder="bandsawWorkLogPage.bandsawPlaceholder"
-                            clearable
                             :role="['operator', 'bandsaw']"
+                            clearable
                             searchable
                             @update:model-value="handleUserChange"
                         />

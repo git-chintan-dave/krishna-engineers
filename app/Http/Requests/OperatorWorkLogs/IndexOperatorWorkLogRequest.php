@@ -37,9 +37,15 @@ class IndexOperatorWorkLogRequest extends FormRequest
                 'setup.name',
             ]),
 
-            'work_date' => [
+            'start_date' => [
                 'nullable',
                 'date',
+            ],
+
+            'end_date' => [
+                'nullable',
+                'date',
+                'after_or_equal:start_date',
             ],
 
             'shift' => [

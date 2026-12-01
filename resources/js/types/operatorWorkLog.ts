@@ -88,12 +88,13 @@ export type OperatorWorkLogSort =
 
 export type OperatorWorkLogFilters = {
     search: string;
-    workDate: string;
+    start_date?: string | null;
+    end_date?: string | null;
     shift: string;
-    userId: number | string;
-    machineId: number | string;
-    partId: number | string;
-    setupId: number | string;
+    user_id: number | string;
+    machine_id: number | string;
+    part_id: number | string;
+    setup_id: number | string;
     perPage: number;
     sort: OperatorWorkLogSort;
     direction: SortDirection;

@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import {Deferred, router} from '@inertiajs/vue3';
 import {Database, RotateCcw, SearchX} from '@lucide/vue';
-import {computed, ref} from 'vue';
+import {computed, ref, watch} from 'vue';
 
-import AppInput from '@/components/common/AppInput.vue';
+import DateRangePicker from '@/components/common/DateRangePicker.vue';
 import ListingActions, {type ActionItem,} from '@/components/common/ListingActions.vue';
 import ListingFilters from '@/components/common/ListingFilters.vue';
 import AppEmployeeSelect from '@/components/selects/AppEmployeeSelect.vue';
@@ -13,19 +13,24 @@ import AppSetupSelect from '@/components/selects/AppSetupSelect.vue';
 import AppUserShiftSelect from '@/components/selects/AppUserShiftSelect.vue';
 import DataTable from '@/components/data-table/DataTable.vue';
 import ListingLayout from '@/components/layouts/ListingLayout.vue';
+
 import {useCrudBreadcrumbs} from '@/composables/useCrudBreadcrumbs';
 import {useListingEmptyState} from '@/composables/useListingEmptyState';
 import {useListingTable} from '@/composables/useListingTable';
+import {ACTION_SHORTCUTS} from '@/composables/useActionShortcuts';
+
 import {operatorWorkLogPage} from '@/config/operatorWorkLogs';
+
 import {bulkDestroy, create, destroy, index as operatorWorkLogsRoute,} from '@/routes/operator';
+
 import {createOperatorWorkLogColumns} from '@/table/operatorWorkLogs';
+
 import type {
     OperatorWorkLog,
     OperatorWorkLogFilters,
     OperatorWorkLogSort,
     OperatorWorkLogsResponse,
 } from '@/types/operatorWorkLog';
-import {ACTION_SHORTCUTS} from "@/composables/useActionShortcuts";
 
 /*
 |--------------------------------------------------------------------------
@@ -90,14 +95,64 @@ defineOptions({
 |--------------------------------------------------------------------------
 */
 
-const filterWorkDate = ref<string>(props.filters.workDate ?? '');
+const filterStartDate = ref(props.filters.start_date ?? '');
+const filterEndDate = ref(props.filters.end_date ?? '');
+
 const filterShift = ref<string>(props.filters.shift ?? 'all');
-const filterUserId = ref<FilterId>(normalizeFilterId(props.filters.userId));
-const filterMachineId = ref<FilterId>(
-    normalizeFilterId(props.filters.machineId),
+
+const filterUserId = ref<FilterId>(
+    normalizeFilterId(props.filters.user_id),
 );
-const filterPartId = ref<FilterId>(normalizeFilterId(props.filters.partId));
-const filterSetupId = ref<FilterId>(normalizeFilterId(props.filters.setupId));
+
+const filterMachineId = ref<FilterId>(
+    normalizeFilterId(props.filters.machine_id),
+);
+
+const filterPartId = ref<FilterId>(
+    normalizeFilterId(props.filters.part_id),
+);
+
+const filterSetupId = ref<FilterId>(
+    normalizeFilterId(props.filters.setup_id),
+);
+
+/*
+|--------------------------------------------------------------------------
+| Sync Filters With Server
+|--------------------------------------------------------------------------
+*/
+
+watch(
+    () => props.filters,
+    (filters) => {
+        filterStartDate.value = filters.start_date ?? '';
+        filterEndDate.value = filters.end_date ?? '';
+
+        filterShift.value = filters.shift ?? 'all';
+
+        filterUserId.value = normalizeFilterId(filters.user_id);
+        filterMachineId.value = normalizeFilterId(filters.machine_id);
+        filterPartId.value = normalizeFilterId(filters.part_id);
+        filterSetupId.value = normalizeFilterId(filters.setup_id);
+    },
+    {
+        deep: true,
+    },
+);
+
+/*
+|--------------------------------------------------------------------------
+| Date Range
+|--------------------------------------------------------------------------
+*/
+
+const handleDateRangeChange = (value: {
+    startDate: string;
+    endDate: string;
+}): void => {
+    filterStartDate.value = value.startDate;
+    filterEndDate.value = value.endDate;
+};
 
 /*
 |--------------------------------------------------------------------------
@@ -105,9 +160,12 @@ const filterSetupId = ref<FilterId>(normalizeFilterId(props.filters.setupId));
 |--------------------------------------------------------------------------
 */
 
-const columns = createOperatorWorkLogColumns((uuid) => {
-    router.delete(destroy(uuid).url);
-}, props.canSelectOperator);
+const columns = createOperatorWorkLogColumns(
+    (uuid) => {
+        router.delete(destroy(uuid).url);
+    },
+    props.canSelectOperator,
+);
 
 const {
     table,
@@ -120,22 +178,55 @@ const {
 } = useListingTable<OperatorWorkLog, OperatorWorkLogSort>({
     data: () => props.operatorWorkLogs,
     columns,
+
     filters: {
         sort: props.filters.sort,
         direction: props.filters.direction,
     },
+
     route: operatorWorkLogsRoute.url(),
+
     searchable: false,
+
     additionalFilters: () => ({
-        work_date: filterWorkDate.value || undefined,
-        shift: filterShift.value !== 'all' ? filterShift.value : undefined,
-        user_id: filterUserId.value !== 'all' ? filterUserId.value : undefined,
+        start_date: filterStartDate.value || undefined,
+        end_date: filterEndDate.value || undefined,
+
+        shift:
+            filterShift.value !== 'all'
+                ? filterShift.value
+                : undefined,
+
+        user_id:
+            filterUserId.value !== 'all'
+                ? filterUserId.value
+                : undefined,
+
         machine_id:
-            filterMachineId.value !== 'all' ? filterMachineId.value : undefined,
-        part_id: filterPartId.value !== 'all' ? filterPartId.value : undefined,
+            filterMachineId.value !== 'all'
+                ? filterMachineId.value
+                : undefined,
+
+        part_id:
+            filterPartId.value !== 'all'
+                ? filterPartId.value
+                : undefined,
+
         setup_id:
-            filterSetupId.value !== 'all' ? filterSetupId.value : undefined,
+            filterSetupId.value !== 'all'
+                ? filterSetupId.value
+                : undefined,
     }),
+
+    onClearFilters: () => {
+        filterStartDate.value = '';
+        filterEndDate.value = '';
+        filterShift.value = 'all';
+        filterUserId.value = 'all';
+        filterMachineId.value = 'all';
+        filterPartId.value = 'all';
+        filterSetupId.value = 'all';
+    },
 });
 
 /*
@@ -147,7 +238,8 @@ const {
 const hasAnyActiveFilters = computed(
     () =>
         hasActiveFilters.value ||
-        Boolean(filterWorkDate.value) ||
+        Boolean(filterStartDate.value) ||
+        Boolean(filterEndDate.value) ||
         filterShift.value !== 'all' ||
         (props.canSelectOperator && filterUserId.value !== 'all') ||
         filterMachineId.value !== 'all' ||
@@ -157,7 +249,8 @@ const hasAnyActiveFilters = computed(
 
 const activeFilterCount = computed(
     () =>
-        Number(Boolean(filterWorkDate.value)) +
+        Number(Boolean(filterStartDate.value)) +
+        Number(Boolean(filterEndDate.value)) +
         Number(filterShift.value !== 'all') +
         Number(
             props.canSelectOperator && filterUserId.value !== 'all',
@@ -172,10 +265,6 @@ const activeFilterCount = computed(
 | Filter Actions
 |--------------------------------------------------------------------------
 */
-
-const handleWorkDateChange = (value: string | number | null): void => {
-    filterWorkDate.value = value === null ? '' : String(value);
-};
 
 const handleShiftChange = (value: string | null): void => {
     filterShift.value = value ?? 'all';
@@ -199,7 +288,8 @@ const handleSetupChange = (value: number | null): void => {
 };
 
 const handleClearFilters = (): void => {
-    filterWorkDate.value = '';
+    filterStartDate.value = '';
+    filterEndDate.value = '';
     filterShift.value = 'all';
     filterUserId.value = 'all';
     filterMachineId.value = 'all';
@@ -218,6 +308,7 @@ const handleClearFilters = (): void => {
 const emptyState = useListingEmptyState({
     hasAnyRecords: () => props.hasAnyRecords,
     hasActiveFilters: () => hasAnyActiveFilters.value,
+
     noRecords: {
         icon: Database,
         title: 'No operator work logs yet',
@@ -225,6 +316,7 @@ const emptyState = useListingEmptyState({
         actionLabel: operatorWorkLogPage.createLabel,
         onAction: () => router.visit(create().url),
     },
+
     noResults: {
         icon: SearchX,
         title: 'No operator work logs found',
@@ -268,6 +360,7 @@ const handleDeleteSelected = (): void => {
         :title="operatorWorkLogPage.title"
         @reset-preferences="resetPreferences"
     >
+        <!-- Actions -->
         <template #actions>
             <ListingActions
                 :actions="actions"
@@ -279,6 +372,7 @@ const handleDeleteSelected = (): void => {
             />
         </template>
 
+        <!-- Filters -->
         <template #filters>
             <ListingFilters
                 :active-filter-count="activeFilterCount"
@@ -289,21 +383,28 @@ const handleDeleteSelected = (): void => {
                 @search="search"
             >
                 <template #filters>
+                    <!-- Date Range -->
                     <div class="w-full min-w-0">
-                        <AppInput
-                            :model-value="filterWorkDate"
-                            :placeholder="
-                                operatorWorkLogPage.workDatePlaceholder
-                            "
-                            type="date"
-                            @update:model-value="handleWorkDateChange"
+                        <DateRangePicker
+                            :start-date="filterStartDate"
+                            :end-date="filterEndDate"
+                            clearable
+                            placeholder="Select work date range"
+                            @change="handleDateRangeChange"
+                            disable-future
                         />
                     </div>
 
-                    <div v-if="canSelectOperator" class="w-full min-w-0">
+                    <!-- Operator -->
+                    <div
+                        v-if="canSelectOperator"
+                        class="w-full min-w-0"
+                    >
                         <AppEmployeeSelect
                             :model-value="
-                                filterUserId === 'all' ? null : filterUserId
+                                filterUserId === 'all'
+                                    ? null
+                                    : filterUserId
                             "
                             :placeholder="
                                 operatorWorkLogPage.operatorPlaceholder
@@ -315,10 +416,13 @@ const handleDeleteSelected = (): void => {
                         />
                     </div>
 
+                    <!-- Shift -->
                     <div class="w-full min-w-0">
                         <AppUserShiftSelect
                             :model-value="
-                                filterShift === 'all' ? null : filterShift
+                                filterShift === 'all'
+                                    ? null
+                                    : filterShift
                             "
                             :placeholder="operatorWorkLogPage.shiftPlaceholder"
                             clearable
@@ -326,6 +430,7 @@ const handleDeleteSelected = (): void => {
                         />
                     </div>
 
+                    <!-- Machine -->
                     <div class="w-full min-w-0">
                         <AppMachineSelect
                             :model-value="
@@ -342,10 +447,13 @@ const handleDeleteSelected = (): void => {
                         />
                     </div>
 
+                    <!-- Part -->
                     <div class="w-full min-w-0">
                         <AppPartSelect
                             :model-value="
-                                filterPartId === 'all' ? null : filterPartId
+                                filterPartId === 'all'
+                                    ? null
+                                    : filterPartId
                             "
                             :placeholder="operatorWorkLogPage.partPlaceholder"
                             clearable
@@ -354,13 +462,18 @@ const handleDeleteSelected = (): void => {
                         />
                     </div>
 
+                    <!-- Setup -->
                     <div class="w-full min-w-0">
                         <AppSetupSelect
                             :model-value="
-                                filterSetupId === 'all' ? null : filterSetupId
+                                filterSetupId === 'all'
+                                    ? null
+                                    : filterSetupId
                             "
                             :part-id="
-                                filterPartId === 'all' ? null : filterPartId
+                                filterPartId === 'all'
+                                    ? null
+                                    : filterPartId
                             "
                             :placeholder="operatorWorkLogPage.setupPlaceholder"
                             clearable
@@ -372,6 +485,7 @@ const handleDeleteSelected = (): void => {
             </ListingFilters>
         </template>
 
+        <!-- Table -->
         <template #table>
             <Deferred data="operatorWorkLogs">
                 <template #fallback>
