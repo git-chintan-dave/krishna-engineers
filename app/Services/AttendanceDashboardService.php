@@ -138,7 +138,7 @@ class AttendanceDashboardService
         return [
             'id' => (int) $employee->id,
             'name' => $employee->name,
-            'employeeCode' => $employee->employee_code,
+            'employee_code' => $employee->employee_code,
             'role' => $this->formatRole($employee->role),
             'shift' => $this->formatShift($employee->shift),
             'status' => $status,

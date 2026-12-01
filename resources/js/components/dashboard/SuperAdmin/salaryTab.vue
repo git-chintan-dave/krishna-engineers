@@ -340,7 +340,7 @@ const getBarHeight = (amount: number) =>
                         >
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-medium">
-                                    {{ employee.name }}
+                                    {{ employee.employee_code }} - {{ employee.name }}
                                 </p>
 
                                 <p

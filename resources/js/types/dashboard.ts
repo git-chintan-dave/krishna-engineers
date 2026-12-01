@@ -16,6 +16,7 @@ export interface StockDashboard {
 
 export interface SalaryEmployeePayment {
     id: number;
+    employee_code: string;
     name: string;
     amount: number;
     amountFormatted: string;
@@ -80,7 +81,7 @@ export type EmployeeTodayStatus = AttendanceStatus | 'weekly_off';
 export interface ManagementAttendanceEmployee {
     id: number;
     name: string;
-    employeeCode: string;
+    employee_code: string;
     role: string;
     shift: string;
     status: AttendanceStatus;

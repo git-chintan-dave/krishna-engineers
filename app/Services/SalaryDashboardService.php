@@ -107,6 +107,7 @@ class SalaryDashboardService
                 's.salary_period_start',
                 's.salary_period_end',
                 'u.name',
+                'u.employee_code',
                 's.final_payable',
                 's.status',
                 's.paid_at',
@@ -216,6 +217,7 @@ class SalaryDashboardService
                 ->map(fn ($employee) => [
                     'id' => (int) $employee->id,
                     'name' => $employee->name,
+                    'employee_code' => $employee->employee_code,
                     'amount' => (float) $employee->final_payable,
                     'amountFormatted' => $this->formatCurrency(
                         $employee->final_payable

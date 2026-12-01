@@ -256,15 +256,17 @@ const statusLabels: Record<AttendanceStatus, string> = {
 
                                 <div class="min-w-0">
                                     <p class="truncate text-sm font-medium">
-                                        {{ employee.name }}
+                                        {{ employee.employee_code }} - {{ employee.name }}
                                     </p>
 
                                     <p class="mt-0.5 text-xs text-muted-foreground">
-                                        {{ employee.employeeCode }}
+                                        {{ employee.employee_code }}
                                         <span class="px-0.5">·</span>
                                         {{ employee.role }}
-                                        <span class="px-0.5">·</span>
-                                        {{ employee.shift }} shift
+                                        <template v-if="employee.shift">
+                                            <span class="px-0.5">·</span>
+                                            {{ employee.shift }} shift
+                                        </template>
                                     </p>
                                 </div>
                             </div>
