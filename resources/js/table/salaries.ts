@@ -8,6 +8,7 @@ import {createStatusColumn} from '@/table/columns/statusColumn';
 import {createColumn} from '@/table/helpers/createColumn';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
 import type {Salary} from '@/types/salary';
+import {employeeLabel} from "@/lib/entityLabels";
 
 const columnHelper = createColumnHelper<any, Salary>();
 
@@ -22,11 +23,11 @@ export const createSalaryColumns = (handleDelete: (uuid: string) => void) =>
             accessorKey: 'user.name',
             sortKey: 'user.name',
             header: 'Employee',
-            ...COLUMN_DEFAULTS.mediumColumn,
+            ...COLUMN_DEFAULTS.wideColumn,
             sortable: true,
             primary: true,
             pin: 'left',
-            cell: ({row}) => `${row.original.user.employee_code} - ${row.original.user.name}`,
+            cell: ({row}) => employeeLabel(row.original.user),
         }),
 
         createColumn<Salary, string>({

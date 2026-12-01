@@ -102,13 +102,14 @@ class LookupService
             ->get([
                 'id',
                 'name',
+                'new_part_name',
                 'cutting_size',
                 'section_id',
                 'image',
             ])
             ->map(fn (Part $part): array => [
                 'value' => $part->id,
-                'label' => $part->name,
+                'label' => $part->lookupLabel(),
                 'cutting_size' => $part->cutting_size,
                 'section_id' => $part->section_id,
                 'image' => $part->image && Storage::disk('public')->exists('parts/'.$part->image) ? Storage::disk('public')->url('parts/'.$part->image) : null,
@@ -198,21 +199,21 @@ class LookupService
             ->get(['id', 'name', 'machine_number'])
             ->map(fn (Machine $machine): array => [
                 'value' => $machine->id,
-                'label' => $machine->machine_number,
+                'label' => $machine->lookupLabel(),
             ])
             ->all();
     }
 
-    public function employees(?string $role = null): array
+    public function employees(string|array|null $roles = null): array
     {
         return User::query()
             ->where('status', Status::ACTIVE->value)
-            ->when($role, fn ($query) => $query->where('role', $role))
+            ->when($roles, fn ($query) => $query->whereIn('role', (array) $roles))
             ->orderBy('employee_code')
             ->get(['id', 'name', 'employee_code', 'role'])
             ->map(fn (User $user): array => [
                 'value' => $user->id,
-                'label' => $user->employee_code.' - '.$user->name,
+                'label' => $user->lookupLabel(),
             ])
             ->all();
     }

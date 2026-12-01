@@ -245,7 +245,7 @@ watch(
                         :placeholder="
                             bandsawWorkLogPage.form.bandsawPlaceholder
                         "
-                        role="bandsaw"
+                        :role="['operator', 'bandsaw']"
                         searchable
                     />
                 </AppField>

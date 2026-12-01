@@ -22,13 +22,7 @@ class BandsawWorkLogRequest extends FormRequest
             'user_id' => [
                 'nullable',
                 'integer',
-                Rule::exists(
-                    User::class,
-                    'id',
-                )->where(
-                    'role',
-                    UserRole::BANDSAW->value,
-                ),
+                Rule::exists(User::class, 'id')->whereIn('role', [UserRole::OPERATOR->value, UserRole::BANDSAW->value]),
                 Rule::requiredIf(
                     fn () => $this->user()->role !== UserRole::BANDSAW,
                 ),

@@ -2,17 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserRole;
 use App\Services\Lookup\LookupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class LookupController extends Controller
 {
     public function __construct(
         private readonly LookupService $lookupService,
-    )
-    {
-    }
+    ) {}
 
     /*
     |--------------------------------------------------------------------------
@@ -91,10 +91,16 @@ class LookupController extends Controller
 
     public function employees(Request $request): JsonResponse
     {
-        $role = $request->input('role');
+        $validated = $request->validate([
+            'role' => ['nullable', 'string', Rule::enum(UserRole::class)],
+            'roles' => ['nullable', 'array'],
+            'roles.*' => ['required', 'string', 'distinct', Rule::enum(UserRole::class)],
+        ]);
+
+        $roles = $validated['roles'] ?? $validated['role'] ?? null;
 
         return response()->json([
-            'data' => $this->lookupService->employees($role),
+            'data' => $this->lookupService->employees($roles),
         ]);
     }
 

@@ -1,4 +1,7 @@
-import type { PaginatedResponse, SortDirection } from '@/types/listing';
+import type {PaginatedResponse, SortDirection} from '@/types/listing';
+import {Machine} from "@/types/machine";
+import {Employee} from "@/types/employee";
+import {Part} from "@/types/part";
 
 export type OperatorWorkLog = {
     id: number;
@@ -7,23 +10,11 @@ export type OperatorWorkLog = {
     work_date: string;
     shift: string | null;
 
-    user: {
-        id: number;
-        name: string;
-        employee_code: string;
-    };
+    user: Employee;
 
-    machine: {
-        id: number;
-        name: string;
-        machine_number: string | null;
-    };
+    machine: Machine;
 
-    part: {
-        id: number;
-        name: string;
-        new_part_name: string;
-    };
+    part: Part;
 
     setup: {
         id: number;

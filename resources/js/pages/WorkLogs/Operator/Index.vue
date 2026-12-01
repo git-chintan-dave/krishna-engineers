@@ -307,7 +307,7 @@ const handleDeleteSelected = (): void => {
                                 operatorWorkLogPage.operatorPlaceholder
                             "
                             clearable
-                            role="operator"
+                            :role="['operator', 'supervisor']"
                             searchable
                             @update:model-value="handleUserChange"
                         />

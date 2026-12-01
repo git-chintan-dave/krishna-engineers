@@ -265,7 +265,7 @@ export function useLookup() {
     async function prefetchEnumOptions(): Promise<void> {
         await Promise.all(
             ENUM_LOOKUP_KEYS.map((key) =>
-                enumOptions(key, { cache: 'localStorage' }).catch(() => []),
+                enumOptions(key, {cache: 'localStorage'}).catch(() => []),
             ),
         );
     }
@@ -413,12 +413,16 @@ export function useLookup() {
     }
 
     async function employees(
-        role?: string | null,
+        role?: string | string[] | null,
         options: LookupCacheOptions = {},
     ): Promise<SelectOption<number>[]> {
         const params = new URLSearchParams();
 
-        if (role) {
+        if (Array.isArray(role)) {
+            role.forEach((item) => {
+                params.append('roles[]', item);
+            });
+        } else if (role) {
             params.set('role', role);
         }
 
@@ -436,7 +440,7 @@ export function useLookup() {
         options: LookupCacheOptions = {},
     ): Promise<SelectOption<number>[]> {
         const queryString = type
-            ? new URLSearchParams({ type }).toString()
+            ? new URLSearchParams({type}).toString()
             : '';
 
         return databaseOptions<number>(

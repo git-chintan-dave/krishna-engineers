@@ -92,4 +92,9 @@ class Part extends Model
             'status' => Status::class,
         ];
     }
+
+    public function lookupLabel(): string
+    {
+        return "{$this->name} ({$this->new_part_name})";
+    }
 }

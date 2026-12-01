@@ -6,6 +6,7 @@ import {createSelectColumn} from '@/table/columns/selectColumn';
 import {createColumn} from '@/table/helpers/createColumn';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
 import type {Attendance} from '@/types/attendance';
+import {employeeLabel} from "@/lib/entityLabels";
 
 const columnHelper = createColumnHelper<any, Attendance>();
 
@@ -34,7 +35,7 @@ export const createAttendanceColumns = (
                     sortable: true,
                     primary: true,
                     pin: 'left',
-                    cell: ({row}) => `${row.original.user.employee_code} - ${row.original.user.name}`,
+                    cell: ({row}) => employeeLabel(row.original.user),
                 }),
             ]
             : []),

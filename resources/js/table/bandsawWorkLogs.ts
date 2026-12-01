@@ -7,6 +7,7 @@ import {createSelectColumn} from '@/table/columns/selectColumn';
 import {createColumn} from '@/table/helpers/createColumn';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
 import type {BandsawWorkLog} from '@/types/bandsawWorkLog';
+import {employeeLabel, partLabel} from "@/lib/entityLabels";
 
 const columnHelper = createColumnHelper<any, BandsawWorkLog>();
 
@@ -26,14 +27,14 @@ export const createBandsawWorkLogColumns = (
 
         ...(canManage
             ? [
-                createColumn({
+                createColumn<BandsawWorkLog, string>({
                     accessorKey: 'user.name',
-                    sortKey: 'user.name',
                     header: 'Bandsaw',
-                    ...COLUMN_DEFAULTS.smallColumn,
+                    ...COLUMN_DEFAULTS.primaryColumn,
                     sortable: true,
                     primary: true,
                     pin: 'left',
+                    cell: ({row}) => employeeLabel(row.original.user),
                 }),
             ]
             : []),
@@ -44,12 +45,13 @@ export const createBandsawWorkLogColumns = (
             pin: 'left',
         }),
 
-        createColumn({
+        createColumn<BandsawWorkLog, string>({
             accessorKey: 'part.name',
             sortKey: 'part.name',
             header: 'Part',
             ...COLUMN_DEFAULTS.flexiblePrimaryColumn,
             sortable: true,
+            cell: ({row}) => partLabel(row.original.part),
         }),
 
         createColumn({
@@ -73,6 +75,7 @@ export const createBandsawWorkLogColumns = (
             header: 'Quantity',
             ...COLUMN_DEFAULTS.smallColumn,
             sortable: true,
+            align: 'center',
         }),
 
         ...(canManage

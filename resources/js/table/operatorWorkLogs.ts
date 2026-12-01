@@ -7,6 +7,7 @@ import {createSelectColumn} from '@/table/columns/selectColumn';
 import {createColumn} from '@/table/helpers/createColumn';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
 import type {OperatorWorkLog} from '@/types/operatorWorkLog';
+import {employeeLabel, machineLabel, partLabel} from "@/lib/entityLabels";
 
 const columnHelper = createColumnHelper<any, OperatorWorkLog>();
 
@@ -26,15 +27,14 @@ export const createOperatorWorkLogColumns = (
 
         ...(canManage
             ? [
-                createColumn({
+                createColumn<OperatorWorkLog, string>({
                     accessorKey: 'user.name',
-                    sortKey: 'user.name',
                     header: 'Operator',
-                    ...COLUMN_DEFAULTS.smallColumn,
-                    align: 'center',
+                    ...COLUMN_DEFAULTS.primaryColumn,
                     sortable: true,
                     primary: true,
                     pin: 'left',
+                    cell: ({row}) => employeeLabel(row.original.user),
                 }),
             ]
             : []),
@@ -50,26 +50,25 @@ export const createOperatorWorkLogColumns = (
             sortKey: 'shift',
             header: 'Shift',
             ...COLUMN_DEFAULTS.smallColumn,
-            align: 'center',
             sortable: true,
         }),
 
-        createColumn({
+        createColumn<OperatorWorkLog, string>({
             accessorKey: 'machine.name',
             sortKey: 'machine.name',
             header: 'Machine',
-            ...COLUMN_DEFAULTS.smallColumn,
-            align: 'center',
+            ...COLUMN_DEFAULTS.mediumColumn,
             sortable: true,
+            cell: ({row}) => machineLabel(row.original.machine),
         }),
 
-        createColumn({
+        createColumn<OperatorWorkLog, string>({
             accessorKey: 'part.name',
             sortKey: 'part.name',
             header: 'Part',
             ...COLUMN_DEFAULTS.flexiblePrimaryColumn,
-            align: 'center',
             sortable: true,
+            cell: ({row}) => partLabel(row.original.part),
         }),
 
         createColumn({
@@ -77,7 +76,6 @@ export const createOperatorWorkLogColumns = (
             sortKey: 'setup.name',
             header: 'Setup',
             ...COLUMN_DEFAULTS.smallColumn,
-            align: 'center',
             sortable: true,
         }),
 

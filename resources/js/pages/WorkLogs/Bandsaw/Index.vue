@@ -257,7 +257,7 @@ const handleDeleteSelected = (): void => {
                             "
                             :placeholder="bandsawWorkLogPage.bandsawPlaceholder"
                             clearable
-                            role="bandsaw"
+                            :role="['operator', 'bandsaw']"
                             searchable
                             @update:model-value="handleUserChange"
                         />

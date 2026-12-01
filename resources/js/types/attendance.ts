@@ -1,4 +1,5 @@
-import type { PaginatedResponse, SortDirection } from '@/types/listing';
+import type {PaginatedResponse, SortDirection} from '@/types/listing';
+import {Employee} from "@/types/employee";
 
 /*
 |--------------------------------------------------------------------------
@@ -10,7 +11,7 @@ export type Attendance = {
     id: number;
     uuid: string;
     user_id: number;
-    user: AttendanceEmployee;
+    user: Employee;
 
     attendance_date: string;
     attendance_date_formatted: string;

@@ -466,7 +466,7 @@ const handleSubmit = (): void => {
                         :placeholder="
                             operatorWorkLogPage.form.operatorPlaceholder
                         "
-                        role="operator"
+                        :role="['operator', 'supervisor']"
                         searchable
                     />
                 </AppField>

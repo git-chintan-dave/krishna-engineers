@@ -99,10 +99,6 @@ const canManageAttendance = computed(() =>
     ),
 );
 
-const isSuperAdmin = computed(
-    () => userRole.value === 'super_admin',
-);
-
 /*
 |--------------------------------------------------------------------------
 | Helpers
@@ -483,27 +479,22 @@ const activeFilterCount = computed(
 */
 
 const actions = computed<ActionItem[]>(() => [
-    ...(isSuperAdmin.value
-        ? [
-            {
-                key: 'import',
-                label: 'Import',
-                icon: FileUp,
-                href: attendancesImportRoute().url,
-                shortcut:
-                ACTION_SHORTCUTS.import.label,
-            },
-            {
-                key: 'sync',
-                label: 'Sync attendance',
-                icon: RefreshCw,
-                action: openSyncDialog,
-                shortcut:
-                ACTION_SHORTCUTS.sync.label,
-            },
-        ]
-        : []),
-
+    {
+        key: 'import',
+        label: 'Import',
+        icon: FileUp,
+        href: attendancesImportRoute().url,
+        shortcut:
+        ACTION_SHORTCUTS.import.label,
+    },
+    {
+        key: 'sync',
+        label: 'Sync attendance',
+        icon: RefreshCw,
+        action: openSyncDialog,
+        shortcut:
+        ACTION_SHORTCUTS.sync.label,
+    },
     {
         key: 'reset-preferences',
         label: 'Reset preferences',

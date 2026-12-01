@@ -81,4 +81,9 @@ class Machine extends Model
             'status' => Status::class,
         ];
     }
+
+    public function lookupLabel(): string
+    {
+        return "{$this->machine_number} ({$this->name})";
+    }
 }

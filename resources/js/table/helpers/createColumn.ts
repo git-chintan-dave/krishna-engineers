@@ -1,5 +1,6 @@
 import {ArrowDown, ArrowUp, ChevronsUpDown} from '@lucide/vue';
-import {h, onBeforeUnmount, onMounted, reactive,} from 'vue';
+import type {VNodeChild} from 'vue';
+import {h, onBeforeUnmount, onMounted, reactive} from 'vue';
 
 import type {ColumnAlign} from '@/table/types';
 
@@ -64,7 +65,7 @@ type BaseColumnOptions<TData, TValue> = {
     maxSize?: number;
     align?: ColumnAlign;
     sortKey?: string;
-    cell?: (context: CellContext<TData, TValue>) => unknown;
+    cell?: (context: CellContext<TData, TValue>) => VNodeChild;
     meta?: Record<string, unknown>;
 };
 
@@ -143,18 +144,18 @@ const getColumnWidth = (
     minSize?: number,
     maxSize?: number,
 ) => ({
-    ...(size !== undefined ? { size } : {}),
+    ...(size !== undefined ? {size} : {}),
 
     ...(minSize !== undefined
-        ? { minSize }
+        ? {minSize}
         : size !== undefined
-            ? { minSize: size }
+            ? {minSize: size}
             : {}),
 
     ...(maxSize !== undefined
-        ? { maxSize }
+        ? {maxSize}
         : size !== undefined
-            ? { maxSize: size }
+            ? {maxSize: size}
             : {}),
 });
 
@@ -173,7 +174,7 @@ const createColumnMeta = (
     const columnMeta = reactive<ColumnMeta>({
         ...meta,
         align,
-        ...(sortKey !== undefined ? { sortKey } : {}),
+        ...(sortKey !== undefined ? {sortKey} : {}),
     });
 
     if (!pin) {
@@ -190,25 +191,21 @@ const createColumnMeta = (
         }
     };
 
+    const handleChange = (event: MediaQueryListEvent) => {
+        updatePin(event.matches);
+    };
+
     onMounted(() => {
         mediaQuery = window.matchMedia(DESKTOP_BREAKPOINT);
 
         updatePin(mediaQuery.matches);
 
-        mediaQuery.addEventListener('change', (event) => {
-            updatePin(event.matches);
-        });
+        mediaQuery.addEventListener('change', handleChange);
     });
 
     onBeforeUnmount(() => {
-        if (mediaQuery) {
-            mediaQuery.removeEventListener('change', handleChange);
-        }
+        mediaQuery?.removeEventListener('change', handleChange);
     });
-
-    function handleChange(event: MediaQueryListEvent) {
-        updatePin(event.matches);
-    }
 
     return columnMeta;
 };
@@ -221,7 +218,7 @@ const createColumnMeta = (
 
 const createHeader =
     (label: string, align: ColumnAlign) =>
-        ({ column }: SortableHeaderContext) => {
+        ({column}: SortableHeaderContext) => {
             const sorted = column.getIsSorted();
 
             const SortIcon =
@@ -328,22 +325,24 @@ export const createColumn = <TData, TValue = unknown>(
                     header,
                 ),
 
-        cell:
-            cell ??
-            ((context: CellContext<TData, TValue>) =>
-                h(
-                    'span',
-                    {
-                        class: [
-                            'block min-w-0 whitespace-normal break-words',
-                            primary
-                                ? 'text-sm font-medium'
-                                : 'text-sm font-normal',
-                            getAlignmentClass(align),
-                        ],
-                    },
-                    formatCellValue(context.getValue()),
-                )),
+        cell: (context: CellContext<TData, TValue>) =>
+            h(
+                'span',
+                {
+                    class: [
+                        'block min-w-0 whitespace-normal break-words',
+                        primary
+                            ? 'text-sm font-medium'
+                            : 'text-sm font-normal',
+                        getAlignmentClass(align),
+                    ],
+                },
+                [
+                    cell
+                        ? cell(context)
+                        : formatCellValue(context.getValue()),
+                ],
+            ),
 
         ...getColumnWidth(size, minSize, maxSize),
     };

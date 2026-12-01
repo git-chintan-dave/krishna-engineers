@@ -33,13 +33,7 @@ class OperatorWorkLogRequest extends FormRequest
             'user_id' => [
                 'nullable',
                 'integer',
-                Rule::exists(
-                    User::class,
-                    'id',
-                )->where(
-                    'role',
-                    UserRole::OPERATOR->value,
-                ),
+                Rule::exists(User::class, 'id')->whereIn('role', [UserRole::OPERATOR->value, UserRole::SUPERVISOR->value]),
                 Rule::requiredIf(
                     fn () => $this->user()->role !== UserRole::OPERATOR
                 ),

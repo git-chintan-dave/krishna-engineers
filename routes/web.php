@@ -387,56 +387,56 @@ Route::middleware('auth')->group(function () {
             BandsawWorkLogController::class,
         )->except(['show']);
     });
+});
 
-    /*
+/*
     |--------------------------------------------------------------------------
     | Lookups
     |--------------------------------------------------------------------------
     */
 
-    Route::prefix('lookups')
-        ->name('lookups.')
-        ->controller(LookupController::class)
-        ->group(function () {
-            /*
-            | Enums
-            */
+Route::prefix('lookups')
+    ->name('lookups.')
+    ->controller(LookupController::class)
+    ->group(function () {
+        /*
+        | Enums
+        */
 
-            Route::get('/enums', 'allEnums')
-                ->name('enums.all');
+        Route::get('/enums', 'allEnums')
+            ->name('enums.all');
 
-            Route::get('/enums/{key}', 'enum')
-                ->name('enums.single');
+        Route::get('/enums/{key}', 'enum')
+            ->name('enums.single');
 
-            Route::post('/enums', 'enums')
-                ->name('enums.multiple');
+        Route::post('/enums', 'enums')
+            ->name('enums.multiple');
 
-            /*
-            | Master Data Lookups
-            */
+        /*
+        | Master Data Lookups
+        */
 
-            Route::get('/parts', 'parts')
-                ->name('parts');
+        Route::get('/parts', 'parts')
+            ->name('parts');
 
-            Route::get('/setups', 'setups')
-                ->name('setups');
+        Route::get('/setups', 'setups')
+            ->name('setups');
 
-            Route::get('/sections', 'sections')
-                ->name('sections');
+        Route::get('/sections', 'sections')
+            ->name('sections');
 
-            Route::get('/sections/{sectionId}/sizes', 'sectionSizes')
-                ->name('sections.sizes');
+        Route::get('/sections/{sectionId}/sizes', 'sectionSizes')
+            ->name('sections.sizes');
 
-            Route::get('/machines', 'machines')
-                ->name('machines');
+        Route::get('/machines', 'machines')
+            ->name('machines');
 
-            Route::get('/employees', 'employees')
-                ->name('employees');
+        Route::get('/employees', 'employees')
+            ->name('employees');
 
-            Route::get('/tools', 'tools')
-                ->name('tools');
-        });
-});
+        Route::get('/tools', 'tools')
+            ->name('tools');
+    });
 
 /*
 |--------------------------------------------------------------------------

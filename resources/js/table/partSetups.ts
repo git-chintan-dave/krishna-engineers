@@ -8,6 +8,7 @@ import {createSelectColumn} from '@/table/columns/selectColumn';
 import {createColumn} from '@/table/helpers/createColumn';
 import type {PartSetup} from '@/types/partSetup';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
+import {partLabel} from "@/lib/entityLabels";
 
 const columnHelper = createColumnHelper<any, PartSetup>();
 
@@ -24,7 +25,7 @@ export const createPartSetupColumns = (handleDelete: (uuid: string) => void) =>
             pin: 'left',
         }),
 
-        createColumn({
+        createColumn<PartSetup, string>({
             accessorKey: 'part.name',
             sortKey: 'part.name',
             header: 'Part',
@@ -32,6 +33,7 @@ export const createPartSetupColumns = (handleDelete: (uuid: string) => void) =>
             sortable: true,
             primary: true,
             pin: 'left',
+            cell: ({row}) => partLabel(row.original.part),
         }),
 
         createColumn({

@@ -1,5 +1,6 @@
 import type {SalarySchemaData} from '@/schemas/salarySchema';
 import type {PaginatedResponse, SortDirection} from '@/types/listing';
+import {Employee} from "@/types/employee";
 
 export type SalaryStatus = 'draft' | 'paid';
 
@@ -14,7 +15,7 @@ export type Salary = {
     uuid: string;
     user_id: number;
 
-    user: SalaryEmployee;
+    user: Employee;
 
     salary_period_start: string;
     salary_period_end: string;

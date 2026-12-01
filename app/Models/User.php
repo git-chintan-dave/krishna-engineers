@@ -144,7 +144,6 @@ class User extends Authenticatable
     }
 
     // Relationships
-
     public function salaries(): HasMany
     {
         return $this->hasMany(Salary::class);
@@ -164,5 +163,10 @@ class User extends Authenticatable
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    public function lookupLabel(): string
+    {
+        return "$this->employee_code - $this->name";
     }
 }

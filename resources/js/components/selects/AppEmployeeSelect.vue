@@ -5,8 +5,8 @@ import {RefreshCw} from '@lucide/vue';
 import AppSelect from '@/components/common/AppSelect.vue';
 import {useLookup} from '@/composables/useLookup';
 import type {SelectOption} from '@/types/common';
-import type {AppSelectValue, NumericSelectValue,} from '@/utils/selectUtils';
-import {isValidSelectionMode, normalizeSelectValue,} from '@/utils/selectUtils';
+import type {AppSelectValue, NumericSelectValue} from '@/utils/selectUtils';
+import {isValidSelectionMode, normalizeSelectValue} from '@/utils/selectUtils';
 
 /*
 |--------------------------------------------------------------------------
@@ -20,6 +20,8 @@ type EmployeeRole =
     | 'operator'
     | 'bandsaw'
     | 'deburring_packaging';
+
+type EmployeeRoleFilter = EmployeeRole | EmployeeRole[] | null;
 
 type SelectValue = NumericSelectValue;
 
@@ -37,7 +39,7 @@ const props = withDefaults(
         clearable?: boolean;
         disabled?: boolean;
         error?: string;
-        role?: EmployeeRole | null;
+        role?: EmployeeRoleFilter;
         multiple?: boolean;
         showRefresh?: boolean;
     }>(),
@@ -75,7 +77,7 @@ const options = ref<SelectOption<number>[]>([]);
 const loading = ref(false);
 const refreshing = ref(false);
 
-const { employees, clearLookupCache } = useLookup();
+const {employees, clearLookupCache} = useLookup();
 
 let requestId = 0;
 
@@ -130,13 +132,18 @@ const refreshEmployees = async (): Promise<void> => {
     refreshing.value = true;
 
     try {
-        // Build the cache key for the current role.
-        const cacheKey = props.role
-            ? `employees:role=${encodeURIComponent(props.role)}`
-            : 'employees:';
+        const params = new URLSearchParams();
+
+        if (Array.isArray(props.role)) {
+            props.role.forEach((role) => {
+                params.append('roles[]', role);
+            });
+        } else if (props.role) {
+            params.set('role', props.role);
+        }
 
         // Invalidate only the current employee lookup cache.
-        clearLookupCache(cacheKey);
+        clearLookupCache(`employees:${params.toString()}`);
 
         // Fetch fresh data and cache it in memory.
         await fetchEmployees();
@@ -176,7 +183,7 @@ const handleChange = (value: AppSelectValue): void => {
 watch(
     () => props.role,
     fetchEmployees,
-    { immediate: true },
+    {immediate: true},
 );
 </script>
 
@@ -209,7 +216,7 @@ watch(
         >
             <RefreshCw
                 class="size-4"
-                :class="{ 'animate-spin': refreshing }"
+                :class="{'animate-spin': refreshing}"
             />
         </button>
     </div>

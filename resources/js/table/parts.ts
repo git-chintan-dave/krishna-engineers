@@ -9,6 +9,7 @@ import {createStatusColumn} from '@/table/columns/statusColumn';
 import {COLUMN_DEFAULTS} from '@/table/constants/columns';
 import {createColumn} from '@/table/helpers/createColumn';
 import type {Part} from '@/types/part';
+import {partLabel} from "@/lib/entityLabels";
 
 const columnHelper = createColumnHelper<any, Part>();
 
@@ -19,13 +20,14 @@ export const createPartColumns = (handleDelete: (uuid: string) => void) =>
             pin: 'left',
         }),
 
-        createColumn({
+        createColumn<Part, string>({
             accessorKey: 'name',
             header: 'Part Name',
             ...COLUMN_DEFAULTS.primaryColumn,
             sortable: true,
-            primary: true,
             pin: 'left',
+            primary: true,
+            cell: ({row}) => partLabel(row.original),
         }),
 
         createColumn({
@@ -35,14 +37,6 @@ export const createPartColumns = (handleDelete: (uuid: string) => void) =>
             ...COLUMN_DEFAULTS.secondaryColumn,
             sortable: true,
             pin: 'left',
-        }),
-
-        createColumn({
-            accessorKey: 'new_part_name',
-            sortKey: 'new_part_name',
-            header: 'New Part Name',
-            ...COLUMN_DEFAULTS.mediumColumn,
-            sortable: true,
         }),
 
         createColumn({

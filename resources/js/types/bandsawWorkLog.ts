@@ -1,4 +1,6 @@
 import type {PaginatedResponse, SortDirection} from '@/types/listing';
+import {Employee} from "@/types/employee";
+import {Part} from "@/types/part";
 
 /*
 |--------------------------------------------------------------------------
@@ -11,17 +13,9 @@ export type BandsawWorkLog = {
     uuid: string;
     work_date: string;
 
-    user: {
-        id: number;
-        name: string;
-        employee_code: string;
-    };
+    user: Employee;
 
-    part: {
-        id: number;
-        name: string;
-        new_part_name: string;
-    };
+    part: Part;
 
     section: {
         id: number | null;

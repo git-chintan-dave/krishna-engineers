@@ -1,6 +1,7 @@
 import type { PaginatedResponse, SortDirection } from '@/types/listing';
 import { Setup } from '@/types/setup';
 import { PartSetupSchemaData } from '@/schemas/partSetupSchema';
+import {Part} from "@/types/part";
 
 export type PartSetupPart = {
     id: number;
@@ -23,7 +24,7 @@ export type PartSetup = {
     id: number;
     uuid: string;
     part_id: number;
-    part: PartSetupPart;
+    part: Part;
     setup_id: number;
     setup: Setup;
     image: string | null;
