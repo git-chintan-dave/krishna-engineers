@@ -637,7 +637,7 @@ const handleStatClick = (item: ListingStatItem): void => {
         :open="qrDialogOpen"
         @update:open="handleQrDialogChange"
     >
-        <DialogContent class="sm:max-w-sm">
+        <DialogContent class="sm:max-w-md">
             <DialogHeader>
                 <DialogTitle>Employee QR Code</DialogTitle>
                 <DialogDescription>
@@ -655,7 +655,7 @@ const handleStatClick = (item: ListingStatItem): void => {
                     <img
                         :src="qrImage"
                         alt="Employee login QR code"
-                        class="size-80 rounded-lg border bg-white"
+                        class="size-100 rounded-lg border bg-white"
                     />
 
                     <p class="text-center text-sm text-muted-foreground">
