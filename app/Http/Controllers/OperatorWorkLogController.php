@@ -14,6 +14,7 @@ use App\Models\Attendance;
 use App\Models\OperatorWorkLog;
 use App\Models\PartSetup;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Artisan;
@@ -216,7 +217,7 @@ class OperatorWorkLogController extends Controller
 
         $data = $request->validated();
         $user = $request->user();
-        $now = now();
+        $workDate = Carbon::parse($data['work_date']);
 
         if ($user->role === UserRole::OPERATOR) {
             $data['user_id'] = $user->id;
@@ -225,14 +226,14 @@ class OperatorWorkLogController extends Controller
         $worklogUser = User::find($data['user_id']);
 
         Artisan::call('etimeoffice:sync-punches', [
-            '--from' => $now->clone()->startOfDay()->format('d/m/Y_H:i'),
-            '--to' => $now->clone()->endOfDay()->format('d/m/Y_H:i'),
+            '--from' => $workDate->clone()->startOfDay()->format('d/m/Y_H:i'),
+            '--to' => $workDate->clone()->endOfDay()->format('d/m/Y_H:i'),
             '--empcode' => $worklogUser->employee_code,
         ]);
 
         $attendance = Attendance::query()
-            ->forUser($user->id)
-            ->whereDate('attendance_date', today())
+            ->forUser($worklogUser->id)
+            ->whereDate('attendance_date', $workDate)
             ->first();
 
         if (! $attendance || blank($attendance->start_at) || blank($attendance->end_at)) {
