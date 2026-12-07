@@ -47,8 +47,8 @@ const sidebarNavItems: NavItem[] = [
 const page = usePage();
 const { isCurrentOrParentUrl } = useCurrentUrl();
 
-const isSuperAdmin = computed(
-    () => page.props.auth.user?.role === 'super_admin',
+const canDownloadDatabaseBackup = computed(
+    () => page.props.auth.user?.role === 'super_admin' || page.props.auth.user?.role === 'supervisor',
 );
 
 /*
@@ -136,7 +136,7 @@ const downloadBackup = (): void => {
                 </div>
 
                 <!-- Admin Tools -->
-                <template v-if="isSuperAdmin">
+                <template v-if="canDownloadDatabaseBackup">
                     <Separator />
 
                     <div class="space-y-3">
