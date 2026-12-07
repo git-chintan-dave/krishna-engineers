@@ -1,6 +1,7 @@
-﻿<script lang="ts" setup>
-import {Deferred, router} from '@inertiajs/vue3';
-import {computed, ref} from 'vue';
+﻿
+<script lang="ts" setup>
+import { Deferred, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import QRCode from 'qrcode';
 import {
     Clock3,
@@ -23,25 +24,45 @@ import {
 } from '@lucide/vue';
 
 import DataTable from '@/components/data-table/DataTable.vue';
-import ListingActions, {type ActionItem} from '@/components/common/ListingActions.vue';
+import ListingActions, {
+    type ActionItem,
+} from '@/components/common/ListingActions.vue';
 import ListingFilters from '@/components/common/ListingFilters.vue';
-import ListingStats, {type ListingStatItem} from '@/components/common/ListingStats.vue';
+import ListingStats, {
+    type ListingStatItem,
+} from '@/components/common/ListingStats.vue';
+import ListingLayout from '@/components/layouts/ListingLayout.vue';
+
 import AppStatusSelect from '@/components/selects/AppStatusSelect.vue';
 import AppUserRoleSelect from '@/components/selects/AppUserRoleSelect.vue';
 import AppUserShiftSelect from '@/components/selects/AppUserShiftSelect.vue';
-import ListingLayout from '@/components/layouts/ListingLayout.vue';
 
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from '@/components/ui/dialog';
-import {Button} from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
-import {useCrudBreadcrumbs} from '@/composables/useCrudBreadcrumbs';
-import {useListingEmptyState} from '@/composables/useListingEmptyState';
-import {useListingTable} from '@/composables/useListingTable';
+import { useCrudBreadcrumbs } from '@/composables/useCrudBreadcrumbs';
+import { useListingEmptyState } from '@/composables/useListingEmptyState';
+import { useListingTable } from '@/composables/useListingTable';
+import { ACTION_SHORTCUTS } from '@/composables/useActionShortcuts';
 
-import {employeePage} from '@/config/employees';
-import {bulkDestroy, create, destroy, index as employeesRoute, qrToken,} from '@/routes/employees';
-import {view as employeesImportRoute} from '@/routes/employees/import';
-import {createEmployeeColumns} from '@/table/employees';
+import { employeePage } from '@/config/employees';
+
+import {
+    bulkDestroy,
+    create,
+    destroy,
+    index as employeesRoute,
+    qrToken,
+} from '@/routes/employees';
+
+import { view as employeesImportRoute } from '@/routes/employees/import';
+import { createEmployeeColumns } from '@/table/employees';
 
 import type {
     Employee,
@@ -52,14 +73,8 @@ import type {
     EmployeesResponse,
     EmployeeStatistics,
 } from '@/types/employee';
-import type {StatusFilter} from '@/types/listing';
-import {ACTION_SHORTCUTS} from "@/composables/useActionShortcuts";
 
-/*
-|--------------------------------------------------------------------------
-| Props
-|--------------------------------------------------------------------------
-*/
+import type { StatusFilter } from '@/types/listing';
 
 const props = defineProps<{
     employees?: EmployeesResponse;
@@ -67,12 +82,6 @@ const props = defineProps<{
     filters: EmployeeFilters;
     statistics?: EmployeeStatistics;
 }>();
-
-/*
-|--------------------------------------------------------------------------
-| Page
-|--------------------------------------------------------------------------
-*/
 
 defineOptions({
     layout: {
@@ -83,41 +92,43 @@ defineOptions({
     },
 });
 
-/*
-|--------------------------------------------------------------------------
-| Filters
-|--------------------------------------------------------------------------
-*/
+// Filters
 
-const filterRole = ref<EmployeeRole | 'all'>(props.filters.role);
-const filterShift = ref<EmployeeShift | 'all'>(props.filters.shift);
-const filterStatus = ref<StatusFilter>(props.filters.status);
+const normalizeMultiFilter = <T extends string>(
+    value: T | T[] | 'all' | null | undefined,
+): T[] => {
+    if (value == null || value === 'all') {
+        return [];
+    }
 
-const handleRoleChange = (value: string | null): void => {
-    filterRole.value = (value as EmployeeRole | null) ?? 'all';
+    return Array.isArray(value) ? value as T[] : [value as T];
 };
 
-const handleShiftChange = (value: string | null): void => {
-    filterShift.value = (value as EmployeeShift | null) ?? 'all';
+const filterRole = ref<EmployeeRole[]>(
+    normalizeMultiFilter<EmployeeRole>(props.filters.role),
+);
+
+const filterShift = ref<EmployeeShift[]>(
+    normalizeMultiFilter<EmployeeShift>(props.filters.shift),
+);
+
+const filterStatus = ref<StatusFilter>(
+    props.filters.status ?? 'all',
+);
+
+const handleRoleChange = (value: string[] | null): void => {
+    filterRole.value = (value ?? []) as EmployeeRole[];
+};
+
+const handleShiftChange = (value: string[] | null): void => {
+    filterShift.value = (value ?? []) as EmployeeShift[];
 };
 
 const handleStatusChange = (value: string | null): void => {
     filterStatus.value = (value as StatusFilter | null) ?? 'all';
 };
 
-const handleClearFilters = (): void => {
-    filterRole.value = 'all';
-    filterShift.value = 'all';
-    filterStatus.value = 'all';
-
-    clearFilters();
-};
-
-/*
-|--------------------------------------------------------------------------
-| Employee QR Code
-|--------------------------------------------------------------------------
-*/
+// QR code
 
 const qrDialogOpen = ref(false);
 const qrImage = ref<string | null>(null);
@@ -174,10 +185,9 @@ const handleGenerateQr = async (uuid: string): Promise<void> => {
             },
         });
     } catch (error) {
-        qrError.value =
-            error instanceof Error
-                ? error.message
-                : 'Something went wrong while generating the QR code.';
+        qrError.value = error instanceof Error
+            ? error.message
+            : 'Something went wrong while generating the QR code.';
     } finally {
         qrLoading.value = false;
     }
@@ -192,11 +202,7 @@ const handleQrDialogChange = (open: boolean): void => {
     }
 };
 
-/*
-|--------------------------------------------------------------------------
-| Table
-|--------------------------------------------------------------------------
-*/
+// Table
 
 const columns = createEmployeeColumns(
     (uuid) => {
@@ -225,38 +231,44 @@ const {
     route: employeesRoute.url(),
     enableRowSelection: (row) => row.role !== 'super_admin',
     additionalFilters: () => ({
-        role: filterRole.value !== 'all' ? filterRole.value : undefined,
-        shift: filterShift.value !== 'all' ? filterShift.value : undefined,
-        status: filterStatus.value !== 'all' ? filterStatus.value : undefined,
+        role: filterRole.value.length
+            ? filterRole.value
+            : undefined,
+        shift: filterShift.value.length
+            ? filterShift.value
+            : undefined,
+        status: filterStatus.value !== 'all'
+            ? filterStatus.value
+            : undefined,
     }),
 });
 
-/*
-|--------------------------------------------------------------------------
-| Active Filters
-|--------------------------------------------------------------------------
-*/
+// Filter state
 
 const hasAnyActiveFilters = computed(
     () =>
         hasActiveFilters.value ||
-        filterRole.value !== 'all' ||
-        filterShift.value !== 'all' ||
+        filterRole.value.length > 0 ||
+        filterShift.value.length > 0 ||
         filterStatus.value !== 'all',
 );
 
 const activeFilterCount = computed(
     () =>
-        Number(filterRole.value !== 'all') +
-        Number(filterShift.value !== 'all') +
+        filterRole.value.length +
+        filterShift.value.length +
         Number(filterStatus.value !== 'all'),
 );
 
-/*
-|--------------------------------------------------------------------------
-| Empty State
-|--------------------------------------------------------------------------
-*/
+const handleClearFilters = (): void => {
+    filterRole.value = [];
+    filterShift.value = [];
+    filterStatus.value = 'all';
+
+    clearFilters();
+};
+
+// Empty state
 
 const emptyState = useListingEmptyState({
     hasAnyRecords: () => props.hasAnyRecords,
@@ -277,11 +289,7 @@ const emptyState = useListingEmptyState({
     },
 });
 
-/*
-|--------------------------------------------------------------------------
-| Actions
-|--------------------------------------------------------------------------
-*/
+// Actions
 
 const actions = computed<ActionItem[]>(() => [
     {
@@ -305,11 +313,7 @@ const handleDeleteSelected = (): void => {
     deleteSelected(bulkDestroy().url);
 };
 
-/*
-|--------------------------------------------------------------------------
-| Statistics
-|--------------------------------------------------------------------------
-*/
+// Statistics
 
 const statistics = computed<ListingStatItem[]>(() => [
     {
@@ -346,7 +350,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'default',
         description: 'Super administrators',
         clickable: true,
-        active: filterRole.value === 'super_admin',
+        active: filterRole.value.includes('super_admin'),
     },
     {
         label: 'Supervisor',
@@ -355,7 +359,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'info',
         description: 'Supervisors',
         clickable: true,
-        active: filterRole.value === 'supervisor',
+        active: filterRole.value.includes('supervisor'),
     },
     {
         label: 'Operator',
@@ -364,7 +368,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'primary',
         description: 'Machine operators',
         clickable: true,
-        active: filterRole.value === 'operator',
+        active: filterRole.value.includes('operator'),
     },
     {
         label: 'Bandsaw',
@@ -373,7 +377,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'warning',
         description: 'Bandsaw operators',
         clickable: true,
-        active: filterRole.value === 'bandsaw',
+        active: filterRole.value.includes('bandsaw'),
     },
     {
         label: 'Deburring & Packaging',
@@ -382,7 +386,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'default',
         description: 'Deburring and packaging employees',
         clickable: true,
-        active: filterRole.value === 'deburring_packaging',
+        active: filterRole.value.includes('deburring_packaging'),
     },
     {
         label: 'Day Shift',
@@ -391,7 +395,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'warning',
         description: 'Day shift employees',
         clickable: true,
-        active: filterShift.value === 'day',
+        active: filterShift.value.includes('day'),
     },
     {
         label: 'Night Shift',
@@ -400,7 +404,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'info',
         description: 'Night shift employees',
         clickable: true,
-        active: filterShift.value === 'night',
+        active: filterShift.value.includes('night'),
     },
     {
         label: '8-Hour Shift',
@@ -409,7 +413,7 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'success',
         description: '8-hour shift employees',
         clickable: true,
-        active: filterShift.value === '8_hr',
+        active: filterShift.value.includes('8_hr'),
     },
     {
         label: '8-Hour Total',
@@ -418,9 +422,18 @@ const statistics = computed<ListingStatItem[]>(() => [
         variant: 'default',
         description: '8-hour total shift employees',
         clickable: true,
-        active: filterShift.value === '8_hr_total',
+        active: filterShift.value.includes('8_hr_total'),
     },
 ]);
+
+const toggleFilterValue = <T extends string>(
+    filters: T[],
+    value: T,
+): T[] => {
+    return filters.includes(value)
+        ? filters.filter((item) => item !== value)
+        : [...filters, value];
+};
 
 const handleStatClick = (item: ListingStatItem): void => {
     switch (item.label) {
@@ -435,56 +448,73 @@ const handleStatClick = (item: ListingStatItem): void => {
             break;
 
         case 'Super Admin':
-            filterRole.value =
-                filterRole.value === 'super_admin' ? 'all' : 'super_admin';
+            filterRole.value = toggleFilterValue(
+                filterRole.value,
+                'super_admin',
+            );
             break;
 
         case 'Supervisor':
-            filterRole.value =
-                filterRole.value === 'supervisor' ? 'all' : 'supervisor';
+            filterRole.value = toggleFilterValue(
+                filterRole.value,
+                'supervisor',
+            );
             break;
 
         case 'Operator':
-            filterRole.value =
-                filterRole.value === 'operator' ? 'all' : 'operator';
+            filterRole.value = toggleFilterValue(
+                filterRole.value,
+                'operator',
+            );
             break;
 
         case 'Bandsaw':
-            filterRole.value =
-                filterRole.value === 'bandsaw' ? 'all' : 'bandsaw';
+            filterRole.value = toggleFilterValue(
+                filterRole.value,
+                'bandsaw',
+            );
             break;
 
         case 'Deburring & Packaging':
-            filterRole.value =
-                filterRole.value === 'deburring_packaging'
-                    ? 'all'
-                    : 'deburring_packaging';
+            filterRole.value = toggleFilterValue(
+                filterRole.value,
+                'deburring_packaging',
+            );
             break;
 
         case 'Day Shift':
-            filterShift.value =
-                filterShift.value === 'day' ? 'all' : 'day';
+            filterShift.value = toggleFilterValue(
+                filterShift.value,
+                'day',
+            );
             break;
 
         case 'Night Shift':
-            filterShift.value =
-                filterShift.value === 'night' ? 'all' : 'night';
+            filterShift.value = toggleFilterValue(
+                filterShift.value,
+                'night',
+            );
             break;
 
         case '8-Hour Shift':
-            filterShift.value =
-                filterShift.value === '8_hr' ? 'all' : '8_hr';
+            filterShift.value = toggleFilterValue(
+                filterShift.value,
+                '8_hr',
+            );
             break;
 
         case '8-Hour Total':
-            filterShift.value =
-                filterShift.value === '8_hr_total' ? 'all' : '8_hr_total';
+            filterShift.value = toggleFilterValue(
+                filterShift.value,
+                '8_hr_total',
+            );
             break;
 
         default:
-            // Total Employees is informational and does not add a filter.
             return;
     }
+
+    search();
 };
 </script>
 
@@ -538,9 +568,7 @@ const handleStatClick = (item: ListingStatItem): void => {
                     <div class="w-full min-w-0">
                         <AppUserRoleSelect
                             multiple
-                            :model-value="
-                                filterRole === 'all' ? null : filterRole
-                            "
+                            :model-value="filterRole"
                             :placeholder="employeePage.rolePlaceholder"
                             clearable
                             @update:model-value="handleRoleChange"
@@ -550,9 +578,7 @@ const handleStatClick = (item: ListingStatItem): void => {
                     <div class="w-full min-w-0">
                         <AppUserShiftSelect
                             multiple
-                            :model-value="
-                                filterShift === 'all' ? null : filterShift
-                            "
+                            :model-value="filterShift"
                             :placeholder="employeePage.shiftPlaceholder"
                             clearable
                             @update:model-value="handleShiftChange"
@@ -562,7 +588,9 @@ const handleStatClick = (item: ListingStatItem): void => {
                     <div class="w-full min-w-0">
                         <AppStatusSelect
                             :model-value="
-                                filterStatus === 'all' ? null : filterStatus
+                                filterStatus === 'all'
+                                    ? null
+                                    : filterStatus
                             "
                             clearable
                             placeholder="All statuses"

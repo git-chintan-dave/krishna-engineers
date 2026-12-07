@@ -1,7 +1,11 @@
 <script lang="ts" setup>
-import type {Component} from 'vue';
-import {computed} from 'vue';
-import {ArrowDownRight, ArrowUpRight, Minus,} from '@lucide/vue';
+import type { Component } from 'vue';
+import { computed } from 'vue';
+import {
+    ArrowDownRight,
+    ArrowUpRight,
+    Minus,
+} from '@lucide/vue';
 
 type StatVariant =
     | 'default'
@@ -81,7 +85,7 @@ const accessibleLabel = computed(
     () => props.valueLabel || `${props.label}: ${props.value}`,
 );
 
-function handleClick() {
+function handleClick(): void {
     if (props.clickable && !props.loading) {
         emit('click');
     }
@@ -119,9 +123,7 @@ function handleClick() {
                     {{ label }}
                 </p>
 
-                <p
-                    class="mt-1 text-xl font-semibold leading-7 tracking-tight tabular-nums"
-                >
+                <p class="mt-1 text-xl font-semibold leading-7 tracking-tight tabular-nums">
                     {{ value }}
                 </p>
 

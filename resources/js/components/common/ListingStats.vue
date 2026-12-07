@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import type {Component} from 'vue';
-import {computed} from 'vue';
+import type { Component } from 'vue';
+import { computed } from 'vue';
 
 import ListingStat from '@/components/common/ListingStat.vue';
 
