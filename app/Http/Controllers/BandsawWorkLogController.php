@@ -89,7 +89,7 @@ class BandsawWorkLogController extends Controller
                 ...$this->listingFilters($filters),
                 'start_date' => $filters['start_date'] ?? '',
                 'end_date' => $filters['end_date'] ?? '',
-                'user_id' => $filters['user_id'] ?? 'all',
+                'user_id' => $filters['user_id'] ?? [],
                 'part_id' => $filters['part_id'] ?? 'all',
                 'section_id' => $filters['section_id'] ?? 'all',
                 'section_size_id' => $filters['section_size_id'] ?? 'all',

@@ -83,8 +83,8 @@ class OperatorWorkLogController extends Controller
                 'end_date' => $filters['end_date'] ?? '',
                 'shift' => $filters['shift'] ?? 'all',
                 'user_id' => $isOperator
-                    ? 'all'
-                    : ($filters['user_id'] ?? 'all'),
+                    ? []
+                    : ($filters['user_id'] ?? []),
                 'machine_id' => $filters['machine_id'] ?? 'all',
                 'part_id' => $filters['part_id'] ?? 'all',
                 'setup_id' => $filters['setup_id'] ?? 'all',
