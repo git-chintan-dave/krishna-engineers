@@ -43,3 +43,6 @@ yarn-error.log
 /opencode.json
 /opencode.jsonc
 /certificates/
+/logs
+/Caddyfile
+/Caddyfile.fastcgi.test
